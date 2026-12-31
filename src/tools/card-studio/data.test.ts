@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DUA_DATASET_VERSION, HISN_DUAS, duaChecksum } from './data/duas'
+import { DUA_CATEGORIES, DUA_DATASET_VERSION, HISN_DUAS, duaChecksum } from './data/duas'
 import { CURATED_QUOTES, QUOTE_DATASET_VERSION, quoteChecksum } from './data/quotes'
 import { QURAN_DATASET_CHECKSUM, QURAN_SOURCE_MD5, SURAHS, loadSurah } from './data/quran'
 import { OCCASIONS } from './data/occasions'
@@ -108,8 +108,24 @@ describe('Dua starter set', () => {
     }
   })
 
+  it('assigns every dua to at least one valid category and populates every category', () => {
+    const valid = new Set(DUA_CATEGORIES.map((cat) => cat.id))
+    for (const dua of HISN_DUAS) {
+      expect(dua.categories.length, `${dua.id}: no categories`).toBeGreaterThan(0)
+      for (const cat of dua.categories) {
+        expect(valid.has(cat), `${dua.id}: unknown category ${cat}`).toBe(true)
+      }
+    }
+    for (const cat of DUA_CATEGORIES) {
+      expect(
+        HISN_DUAS.some((dua) => dua.categories.includes(cat.id)),
+        `empty category ${cat.id}`,
+      ).toBe(true)
+    }
+  })
+
   it('checksum is pinned (updating Arabic text must update this value)', () => {
-    expect(duaChecksum()).toBe('fnv1a-7da9aff7')
+    expect(duaChecksum()).toBe('fnv1a-648c3cc5')
   })
 })
 
