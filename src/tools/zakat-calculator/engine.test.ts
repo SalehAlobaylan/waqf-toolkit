@@ -284,4 +284,30 @@ describe('zakat calculator - decimal and nisab', () => {
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toBe('invalid-date')
   })
+
+  it('parses commas, leading dots, and Arabic-Indic numerals', () => {
+    const r = calculateZakat({
+      currency: 'SAR',
+      cash: '٢١٬٢٥٠',
+      goldWeight: '.5',
+      goldKarat: '24',
+      silverWeight: '10',
+      silverKarat: '925',
+      investments: '1,000',
+      receivables: '',
+      liabilities: '',
+      goldPricePerGram: '250',
+      silverPricePerGram: '3',
+      nisabBasis: 'gold',
+      hawlConfirmed: true,
+      valuationDateISO: '2026-03-15',
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const liab = r.lines.find((l) => l.id === 'liabilities')
+    expect(liab?.value).toBe('0.00')
+    const silver = r.lines.find((l) => l.id === 'silver')
+    expect(silver?.label).toContain('3 SAR/g')
+    expect(silver?.labelAr).toContain('3 SAR/غ')
+  })
 })

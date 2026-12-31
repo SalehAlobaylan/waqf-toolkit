@@ -61,6 +61,7 @@ describe('block sanitization (untrusted localStorage)', () => {
       'string',
       { kind: 'ayah', surah: 2, ayahStart: 1, ayahEnd: 1 }, // no id
       { id: 'x', kind: 'ayah', surah: 999, ayahStart: 1, ayahEnd: 1 }, // surah out of range
+      { id: 'rev', kind: 'ayah', surah: 2, ayahStart: 10, ayahEnd: 5 }, // inverted range
       { id: 'y', kind: 'ayah', surah: 2, ayahStart: 1.5, ayahEnd: 2 }, // not an integer
       { id: 'z', kind: 'dua' }, // no duaId
       { id: 'w', kind: 'quote', manual: { text: '', author: 'a', work: 'w', locator: 'p' } }, // empty text
