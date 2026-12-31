@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Button, Workspace } from '@/components/ui'
 import { TOOL_LAYOUTS } from '@/lib/panes'
@@ -18,6 +18,19 @@ const PRAYER_ORDER: PrayerName[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib'
 function todayISO(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function todayISOInTimeZone(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+  } catch {
+    return todayISO()
+  }
 }
 function tomorrowISO(): string {
   const d = new Date()
@@ -122,6 +135,7 @@ export default function PrayerTimesTry() {
   const dateId = useId()
   const tzId = useId()
   const citySearchId = useId()
+  const stageTopRef = useRef<HTMLDivElement | null>(null)
 
   const [cityId, setCityId] = useState<string>('riyadh')
   const [citySearch, setCitySearch] = useState('')
@@ -383,10 +397,11 @@ export default function PrayerTimesTry() {
   const suggestedMethod = useMemo(() => methodForTimezone(timeZone), [timeZone])
   const showMethodSuggestion = suggestedMethod !== null && suggestedMethod !== methodId && methodId !== 'custom'
 
-  // Next prayer + progress (uses nowTick to refresh)
+  // Next prayer + progress — only for today in the selected timezone
   const nextPrayer = useMemo(() => {
     void nowTick
     if (!result || !result.ok) return null
+    if (result.meta.dateISO !== todayISOInTimeZone(result.meta.timeZone)) return null
     return getNextPrayer(result.times, result.meta.timeZone)
   }, [result, nowTick])
 
@@ -409,6 +424,9 @@ export default function PrayerTimesTry() {
     else setMethodId(DEFAULT_METHOD_ID)
     setAsr(DEFAULT_ASR)
     pushRecent(id)
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+      stageTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 
   async function handleUseLocation() {
@@ -538,6 +556,30 @@ export default function PrayerTimesTry() {
           replace them. The contextual header already carries identity, so the
           old in-panel identity block is gone. */}
       <Workspace.Pane id="stage" fill className="flex flex-col">
+        {/* Mobile-only quick city/location bar above the schedule */}
+        <div ref={stageTopRef} className="mb-3 flex scroll-mt-20 items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={handleUseLocation}
+            disabled={locating}
+            className="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-accent/40 hover:text-accent disabled:opacity-50"
+          >
+            {locating ? t.prayerTimes.locating : `📍 ${t.prayerTimes.useMyLocationShort}`}
+          </button>
+          <select
+            aria-label={t.prayerTimes.cityLabel}
+            value={cityId}
+            onChange={(e) => handleCitySelect(e.target.value)}
+            className="min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink outline-none focus:border-accent"
+          >
+            {CITIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {locale === 'ar' ? c.nameAr : c.name}
+              </option>
+            ))}
+            <option value="custom">{t.prayerTimes.customCoords}</option>
+          </select>
+        </div>
         <div data-testid="result-pt">
           {result && result.ok ? (
             <div className="space-y-5">
@@ -554,7 +596,9 @@ export default function PrayerTimesTry() {
                     <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
                     {t.prayerTimes.nextPrayer}: {t.prayerTimes[nextPrayer.name]} • {t.prayerTimes.nextIn.replace('{time}', formatCountdown(nextPrayer.secondsUntil!, t))}
                   </span>
-                  <span className="font-mono-ui text-[11px] text-accent/70">{t.prayerTimes[nextPrayer.name]}</span>
+                  <span className="font-mono-ui text-[11px] text-accent/80" dir="ltr">
+                    {formatPrayerTime(result.times[nextPrayer.name], timeFormat, ampmStyle)}
+                  </span>
                 </div>
               )}
               {nextPrayer && nextPrayer.progress != null && (

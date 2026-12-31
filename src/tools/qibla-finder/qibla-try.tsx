@@ -19,10 +19,11 @@ import { AlertTriangleIcon, InfoIcon } from '@/components/icons'
 const inputClasses =
   'w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-4 focus:ring-accent/10'
 
-function bearingToCardinal(b: number): string {
-  const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
+function bearingToCardinal(b: number, locale: 'en' | 'ar'): string {
+  const dirsEn = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
+  const dirsAr = ['ش', 'ش ش ق', 'ش ق', 'ق ش ق', 'ق', 'ق ج ق', 'ج ق', 'ج ج ق', 'ج', 'ج ج غ', 'ج غ', 'غ ج غ', 'غ', 'غ ش غ', 'ش غ', 'ش ش غ']
   const idx = Math.round(b / 22.5) % 16
-  return dirs[idx]
+  return locale === 'ar' ? dirsAr[idx] : dirsEn[idx]
 }
 
 const FEATURED_CITY_IDS = ['riyadh', 'makkah', 'madinah', 'jeddah', 'dubai', 'cairo', 'istanbul', 'karachi', 'jakarta', 'london']
@@ -79,6 +80,7 @@ export default function QiblaTry() {
   const [compassError, setCompassError] = useState<string | null>(null)
   const [permission, setPermission] = useState<string | null>(null)
   const compassCleanupRef = useRef<(() => void) | null>(null)
+  const stageTopRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional mount-time sync from external system (magnetometer detection)
@@ -138,25 +140,19 @@ export default function QiblaTry() {
   }, [])
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Shareable URL — write
+  // Shareable URL — write non-coordinate state on change (coords only on explicit Copy link)
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search)
-      if (cityId === 'custom') {
-        sp.set('city', 'custom')
-        sp.set('lat', lat)
-        sp.set('lon', lon)
-      } else {
-        sp.set('city', cityId)
-        sp.delete('lat')
-        sp.delete('lon')
-      }
+      sp.set('city', cityId)
+      sp.delete('lat')
+      sp.delete('lon')
       const url = `${window.location.pathname}?${sp.toString()}`
       window.history.replaceState(null, '', url)
     } catch {
       // ignore
     }
-  }, [cityId, lat, lon])
+  }, [cityId])
 
   const result = useMemo(() => {
     const latNum = parseFloat(lat)
@@ -170,7 +166,7 @@ export default function QiblaTry() {
 
   const isInvalid = result.status === 'invalid' || result.status === 'invalid-coordinates'
   const bearingText = result.status === 'ok' ? `${result.bearing.toFixed(1)}°` : null
-  const cardinal = result.status === 'ok' ? bearingToCardinal(result.bearing) : null
+  const cardinal = result.status === 'ok' ? bearingToCardinal(result.bearing, locale) : null
   const dialRotation = result.status === 'ok' ? dialRotationForHeading(result.bearing, liveEnabled ? heading : null) : 0
   const isLiveActive = liveEnabled && heading !== null
 
@@ -185,6 +181,9 @@ export default function QiblaTry() {
     setLat(String(city.lat))
     setLon(String(city.lon))
     pushRecent(id)
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+      stageTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 
   async function handleUseLocation() {
@@ -270,7 +269,14 @@ export default function QiblaTry() {
 
   async function handleCopyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      const sp = new URLSearchParams()
+      sp.set('city', cityId)
+      if (cityId === 'custom') {
+        sp.set('lat', lat)
+        sp.set('lon', lon)
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}?${sp.toString()}`
+      await navigator.clipboard.writeText(shareUrl)
       setCopiedLink(true)
       setTimeout(() => setCopiedLink(false), 1500)
     } catch {
@@ -295,6 +301,30 @@ export default function QiblaTry() {
     <Workspace layout={layout}>
       {/* Stage: the dial and the bearing it resolves to. Conclusion first. */}
       <Workspace.Pane id="stage" fill className="flex flex-col">
+      {/* Mobile-only quick bar: locate + live compass right above the dial */}
+      <div ref={stageTopRef} className="mb-3 flex scroll-mt-20 flex-wrap items-center gap-2 lg:hidden">
+        <button
+          type="button"
+          onClick={handleUseLocation}
+          disabled={locating}
+          className="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-accent/40 hover:text-accent disabled:opacity-50"
+        >
+          {locating ? t.qibla.locating : `📍 ${t.prayerTimes.useMyLocationShort}`}
+        </button>
+        {hasCompass && (
+          <button
+            type="button"
+            onClick={() => (liveEnabled ? handleDisableCompass() : void handleEnableCompass())}
+            className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              liveEnabled
+                ? 'border-accent bg-accent text-paper'
+                : 'border-accent/40 bg-accent-soft/50 text-accent hover:bg-accent hover:text-paper'
+            }`}
+          >
+            {liveEnabled ? t.qibla.disable : t.qibla.enableLive}
+          </button>
+        )}
+      </div>
       {result.status === 'ok' ? (
         <ToolHero testId="result-qibla" live>
           <ToolHeroHeader
@@ -492,7 +522,7 @@ export default function QiblaTry() {
             </div>
           </div>
         )}
-        <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+        <div className="mt-2 flex flex-wrap gap-2 pb-1">
           <button
             type="button"
             onClick={handleUseLocation}
