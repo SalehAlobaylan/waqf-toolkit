@@ -103,6 +103,10 @@ The consequence is a data requirement, not a rendering one: any prose field a su
 - **`/tools/<slug>/try` is retired** and 301s to the tool page. Card Studio share links target `/tools/card-studio?b=…`; don't add `/try` URLs back to the sitemap.
 - `.tanstack/`, `dist/`, and generated files are gitignored — don't commit them.
 
+## Project skills
+
+- **`.agents/skills/system-visual-handbook/SKILL.md`**: Living A4 PDF visual handbook workflow and flat-vector editorial art direction harmonized with `DESIGN.md` — use both for architecture/methodology visual guidebooks and for generating reusable, text-free, strictly aniconic educational assets for tools (especially `src/tools/ibadah-printables/`, with per-step recipes in `.agents/skills/system-visual-handbook/references/ibadah-printables-art-direction.md`).
+
 ## Git conventions
 
 - Commit style: short imperative summary line, optional body explaining the why. No AI attribution or co-author lines in commits, ever.
