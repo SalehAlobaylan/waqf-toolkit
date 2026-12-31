@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { Suspense, type ComponentType } from 'react'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { useI18n, hreflangLinks, type Locale } from '@/i18n'
 import { getTool, localizedTool, relatedTools, type Tool } from '@/data/tools'
@@ -83,11 +83,20 @@ function AppTemplate({
   tool: Tool
   related: Tool[]
 }) {
+  const { t } = useI18n()
   // The tool renders its own Workspace and action bar: the bar's handlers
   // (undo, save, open) live inside the tool, so the shell cannot own it.
   return (
     <>
-      <Component />
+      <Suspense
+        fallback={
+          <div className="flex min-h-[24rem] items-center justify-center p-8 text-sm text-muted">
+            {t.common.loadingTool}
+          </div>
+        }
+      >
+        <Component />
+      </Suspense>
       <StatusStrip tool={tool} />
       <div className="mx-auto w-full max-w-[var(--shell-w)] space-y-6 px-4 py-8 sm:px-5 lg:px-6">
         <ToolAbout tool={tool} />
@@ -114,7 +123,7 @@ function DocumentTemplate({
   const text = localizedTool(tool, locale)
 
   return (
-    <main className="mx-auto w-full max-w-[var(--measure)] px-5 pb-16 pt-8 lg:px-6">
+    <div className="mx-auto w-full max-w-[var(--measure)] px-5 pb-16 pt-8 lg:px-6">
       <div className="flex items-start gap-4">
         <CategoryTile category={tool.category} large />
         <div className="min-w-0 flex-1">
@@ -170,6 +179,6 @@ function DocumentTemplate({
       <div className="mt-8 border-t border-line pt-7">
         <ToolRelated tools={related} />
       </div>
-    </main>
+    </div>
   )
 }
