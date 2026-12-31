@@ -20,6 +20,11 @@ export const en = {
     mainNavLabel: 'Main navigation',
     footerTaglineShort: 'made for useful work / 2026',
     archivedToolsLabel: 'Archived',
+    navSearchPlaceholder: 'Jump to a tool…',
+    navSearchEmpty: 'No matching tools',
+    navCurrentTool: 'Here',
+    navQuickSwitch: 'Tools',
+    navClearSearch: 'Clear search',
   },
   home: {
     heroLine1: 'Find the tool.',

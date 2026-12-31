@@ -1,15 +1,17 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '@/i18n'
 import { REPO_URL } from '@/lib/github'
 import { switchLocalePath } from '@/lib/locale-path'
 import { getTool, localizedTool, STATUS_ORDER, TOOLS } from '@/data/tools'
 import { isAppSurface, toolPathFor } from '@/lib/surface'
 import { useSavedTools } from '@/lib/saved-tools'
+import { filterNavTools } from '@/lib/tool-search'
 import { SaveButton } from './tool-card'
 import { GithubIcon } from './github-icon'
 import { MarkKnockout, MarkTile } from './logo'
-import { GlobeIcon, MenuIcon, CloseIcon, StarIcon, ChevronDownIcon } from './icons'
+import { ToolGlyph, ToolNavDrawer } from './tool-nav-drawer'
+import { GlobeIcon, CloseIcon, StarIcon, ChevronDownIcon, SearchIcon } from './icons'
 
 export const GITHUB_REPO_URL = REPO_URL
 
@@ -58,20 +60,53 @@ export function LogoMark({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Tools ▾ dropdown: every active tool one click away from any page. */
-function ToolsMenu() {
+/** Morphing 3-line trigger that smoothly transforms between ≡ and ×. */
+function MorphMenuIcon({ open }: { open: boolean }) {
+  return (
+    <span aria-hidden="true" className="relative flex h-5 w-5 flex-col items-center justify-center">
+      <span
+        className={`block h-[1.75px] w-4 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open ? 'translate-y-[1.75px] rotate-45' : '-translate-y-[4.5px]'
+        }`}
+      />
+      <span
+        className={`ms-0.5 block h-[1.75px] w-3 self-start rounded-full bg-current transition-[transform,opacity] duration-200 ease-out ${
+          open ? 'scale-x-0 opacity-0' : 'scale-x-100 opacity-100'
+        }`}
+      />
+      <span
+        className={`block h-[1.75px] w-4 rounded-full bg-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open ? '-translate-y-[1.75px] -rotate-45' : 'translate-y-[4.5px]'
+        }`}
+      />
+    </span>
+  )
+}
+
+/** Tools ▾ dropdown: every active tool one click away from any page, with light search. */
+function ToolsMenu({ currentSlug }: { currentSlug?: string }) {
   const { locale, t } = useI18n()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const menuRef = useRef<HTMLDivElement>(null)
+  const filteredTools = useMemo(
+    () => filterNavTools(ACTIVE_MENU_TOOLS, query),
+    [query],
+  )
 
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        setOpen(false)
+        setQuery('')
+      }
     }
     const onPointerDown = (event: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setOpen(false)
+        setQuery('')
       }
     }
     document.addEventListener('keydown', onKey)
@@ -86,7 +121,12 @@ function ToolsMenu() {
     <div ref={menuRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setOpen((value) => {
+            if (value) setQuery('')
+            return !value
+          })
+        }}
         aria-expanded={open}
         aria-haspopup="true"
         data-testid="button-tools-menu"
@@ -105,30 +145,93 @@ function ToolsMenu() {
         <div
           role="menu"
           aria-label={t.site.navTools}
-          className="glass-panel absolute end-0 top-full z-50 mt-2 w-64 rounded-2xl border border-line/70 p-2"
+          className="glass-panel absolute end-0 top-full z-50 mt-2 w-72 origin-top-end animate-[rise_0.22s_cubic-bezier(0.22,1,0.36,1)_both] rounded-2xl border border-line/80 p-2"
         >
-          {ACTIVE_MENU_TOOLS.map((tool) => {
-            const text = localizedTool(tool, locale)
-            return (
-              <Link
-                key={tool.slug}
-                to="/$locale/tools/$slug"
-                params={{ locale, slug: tool.slug }}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                data-testid={`menu-tool-${tool.slug}`}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted transition-colors hover:bg-line/60 hover:text-ink"
+          <div className="relative z-10 mb-1.5 flex items-center">
+            <SearchIcon className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-muted" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && filteredTools[0]) {
+                  event.preventDefault()
+                  const slug = filteredTools[0].slug
+                  setOpen(false)
+                  setQuery('')
+                  navigate({ to: '/$locale/tools/$slug', params: { locale, slug } })
+                }
+              }}
+              placeholder={t.site.navSearchPlaceholder}
+              aria-label={t.site.navSearchPlaceholder}
+              className="w-full rounded-xl border border-line/80 bg-surface/85 py-1.5 pe-7 ps-8 text-xs text-ink placeholder:text-muted/80 focus:border-accent/55 focus:bg-surface"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={t.site.navClearSearch}
+                className="absolute end-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-muted hover:text-ink"
               >
-                <StatusDot status={tool.status} />
-                <span className="truncate font-medium">{text.name}</span>
-              </Link>
-            )
-          })}
+                <CloseIcon className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          <div className="relative z-10 space-y-0.5">
+            {filteredTools.length === 0 ? (
+              <p className="px-3 py-3 text-center text-xs text-muted">
+                {t.site.navSearchEmpty}
+              </p>
+            ) : (
+              filteredTools.map((tool) => {
+                const text = localizedTool(tool, locale)
+                const isCurrent = tool.slug === currentSlug
+                return (
+                  <Link
+                    key={tool.slug}
+                    to="/$locale/tools/$slug"
+                    params={{ locale, slug: tool.slug }}
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false)
+                      setQuery('')
+                    }}
+                    data-testid={`menu-tool-${tool.slug}`}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
+                      isCurrent
+                        ? 'bg-accent-soft/80 font-semibold text-accent-strong'
+                        : 'text-muted hover:bg-surface/90 hover:text-ink'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                        isCurrent
+                          ? 'border-accent/30 bg-accent text-brand-cream'
+                          : 'border-line/70 bg-paper/80 text-accent'
+                      }`}
+                    >
+                      <ToolGlyph slug={tool.slug} className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-medium">{text.name}</span>
+                    {isCurrent && (
+                      <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-strong">
+                        {t.site.navCurrentTool}
+                      </span>
+                    )}
+                  </Link>
+                )
+              })
+            )}
+          </div>
           <Link
             to="/$locale/tools"
             params={{ locale }}
-            onClick={() => setOpen(false)}
-            className="mt-1 block border-t border-line/70 px-3 pb-1 pt-3 text-xs font-semibold text-accent"
+            onClick={() => {
+              setOpen(false)
+              setQuery('')
+            }}
+            className="relative z-10 mt-1.5 block border-t border-line/70 px-3 pb-1 pt-2.5 text-xs font-semibold text-accent hover:underline"
           >
             {t.home.seeAllCount.replace('{count}', String(TOOLS.length))}
           </Link>
@@ -154,7 +257,8 @@ export function SiteHeader() {
   const navigate = useNavigate()
   const otherLocale = locale === 'en' ? 'ar' : 'en'
   const saved = useSavedTools()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null)
+  const menuOpen = menuOpenPath === pathname
   const [scrolled, setScrolled] = useState(false)
   const app = isAppSurface(pathname)
   const toolPath = toolPathFor(pathname)
@@ -210,7 +314,7 @@ export function SiteHeader() {
           )}
         </div>
         <nav className="hidden items-center gap-1 md:flex" aria-label={t.site.mainNavLabel}>
-          <ToolsMenu />
+          <ToolsMenu currentSlug={tool?.slug} />
           {!app && (
             <Link
               to="/$locale/contribute"
@@ -261,87 +365,28 @@ export function SiteHeader() {
         </nav>
         <button
           type="button"
-          onClick={() => setMenuOpen((value) => !value)}
-          className="cursor-pointer rounded-lg p-2 text-muted hover:bg-line/60 md:hidden"
+          onClick={() => setMenuOpenPath(menuOpen ? null : pathname)}
+          className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors md:hidden ${
+            menuOpen
+              ? 'border-accent/35 bg-accent-soft text-accent'
+              : 'border-transparent text-muted hover:bg-line/60 hover:text-ink'
+          }`}
           aria-label={t.common.toggleNav}
           aria-expanded={menuOpen}
           data-testid="button-mobile-menu"
         >
-          {menuOpen ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
+          <MorphMenuIcon open={menuOpen} />
         </button>
       </div>
 
-      {menuOpen && (
-        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line/70 bg-paper/95 px-5 py-3 backdrop-blur-xl md:hidden">
-          <Link
-            to="/$locale/tools"
-            params={{ locale }}
-            onClick={() => setMenuOpen(false)}
-            className="block border-b border-line/60 py-3 text-sm font-medium"
-          >
-            {t.site.navTools}
-          </Link>
-          {ACTIVE_MENU_TOOLS.map((tool) => {
-            const text = localizedTool(tool, locale)
-            return (
-              <Link
-                key={tool.slug}
-                to="/$locale/tools/$slug"
-                params={{ locale, slug: tool.slug }}
-                onClick={() => setMenuOpen(false)}
-                data-testid={`mobile-menu-tool-${tool.slug}`}
-                className="flex items-center gap-2.5 border-b border-line/60 py-2.5 text-sm text-muted"
-              >
-                <StatusDot status={tool.status} />
-                {text.name}
-              </Link>
-            )
-          })}
-          <Link
-            to="/$locale/contribute"
-            params={{ locale }}
-            onClick={() => setMenuOpen(false)}
-            className="block border-b border-line/60 py-3 text-sm font-medium"
-          >
-            {t.site.navContribute}
-          </Link>
-          <Link
-            to="/$locale/tools"
-            params={{ locale }}
-            search={{ filter: 'saved' }}
-            onClick={() => setMenuOpen(false)}
-            data-testid="link-saved-mobile"
-            className="flex items-center gap-2 border-b border-line/60 py-3 text-sm font-medium"
-          >
-            <StarIcon className="h-3.5 w-3.5" />
-            {t.site.savedNav}
-            {saved.savedSlugs.length > 0 && (
-              <span className="font-mono-ui text-[10px] text-clay">
-                {saved.savedSlugs.length}
-              </span>
-            )}
-          </Link>
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setMenuOpen(false)}
-            className="block border-b border-line/60 py-3 text-sm font-medium"
-          >
-            {t.site.navGithub}
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen(false)
-              navigate({ href: switchLocalePath(pathname, otherLocale) })
-            }}
-            className="block cursor-pointer py-3 text-sm font-medium"
-          >
-            {t.site.languageSwitchLabel}
-          </button>
-        </div>
-      )}
+      <ToolNavDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpenPath(null)}
+        tools={ACTIVE_MENU_TOOLS}
+        currentSlug={tool?.slug}
+        pathname={pathname}
+        savedSlugs={saved.savedSlugs}
+      />
     </header>
   )
 }

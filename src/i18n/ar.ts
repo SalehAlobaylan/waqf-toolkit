@@ -22,6 +22,11 @@ export const ar: Dictionary = {
     mainNavLabel: 'التنقل الرئيسي',
     footerTaglineShort: 'صُنع لعملٍ نافع / 2026',
     archivedToolsLabel: 'مؤرشفة',
+    navSearchPlaceholder: 'انتقل إلى أداة…',
+    navSearchEmpty: 'لا توجد أداة مطابقة',
+    navCurrentTool: 'الحالية',
+    navQuickSwitch: 'الأدوات',
+    navClearSearch: 'مسح البحث',
   },
   home: {
     heroLine1: 'جد الأداة.',
