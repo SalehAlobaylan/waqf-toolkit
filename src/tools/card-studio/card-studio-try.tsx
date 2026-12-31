@@ -38,6 +38,7 @@ import {
 import {
   FORMAT_EXT,
   downloadBlob,
+  fitQrPayload,
   formatBytes,
   renderCard,
   renderFilename,
@@ -106,13 +107,13 @@ function Segmented<T extends string>({
 export default function CardStudioTry() {
   const { t, locale } = useI18n()
   const c = t.cardStudio
-  const project = useCardStudioProject()
+  const { b: shareParam } = useSearch({ from: '/$locale/tools/$slug' })
+  const project = useCardStudioProject({ skipStoredProject: Boolean(shareParam) })
   const { state: history, dispatch, style, setStyle, blocks, autosave, setAutosave, clearProject } = project
 
   const send = useCallback((action: Action) => dispatch(action), [dispatch])
 
-
-  // 23 template thumbnails are ~1340px tall in a rail, so the picker starts
+  // 20 template thumbnails are ~1200px tall in a rail, so the picker starts
   // closed; the summary names the current template so nothing is hidden.
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [provenanceOpen, setProvenanceOpen] = useState(false)
@@ -149,6 +150,7 @@ export default function CardStudioTry() {
 
   const statusTimer = useRef<number | null>(null)
   const previewUrlRef = useRef<string | null>(null)
+  const printImageRef = useRef<string | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
 
   const num = (value: number) => formatNumber(value, style.digits, locale)
@@ -183,8 +185,12 @@ export default function CardStudioTry() {
   const footer = useMemo(() => (resolved ? buildCardFooter(resolved, locale) : ''), [resolved, locale])
   const doc: CardDoc = useMemo(() => ({ blocks, style }), [blocks, style])
   const linkPayload = useMemo(() => verifyPayload(doc), [doc])
+  const qrPayload = useMemo(
+    () => (includeQr ? fitQrPayload(shareUrl(locale, doc), linkPayload) : null),
+    [includeQr, locale, doc, linkPayload],
+  )
 
-  // ---- live preview ----
+  // ---- live preview (only re-renders on visual inputs, never on format/resolution) ----
   useEffect(() => {
     if (!resolved || resolved.length === 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clear preview when empty
@@ -205,8 +211,7 @@ export default function CardStudioTry() {
         layout: style.layout,
         locale,
         footer,
-        metadata: { Description: footer, Software: 'Card Studio' },
-        qrPayload: includeQr ? linkPayload : null,
+        qrPayload,
       })
         .then(({ blob, layout }) => {
           if (cancelled) return
@@ -227,16 +232,20 @@ export default function CardStudioTry() {
         .finally(() => {
           if (!cancelled) setPreviewBusy(false)
         })
-    }, 240)
+    }, 120)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [resolved, style, locale, footer, includeQr, linkPayload])
+  }, [resolved, style.template, style.frame, style.layout, locale, footer, qrPayload])
 
   useEffect(() => {
     previewUrlRef.current = preview?.url ?? null
   }, [preview])
+
+  useEffect(() => {
+    printImageRef.current = printImage
+  }, [printImage])
 
   // The print portal only exists in the browser.
   useEffect(() => {
@@ -247,6 +256,7 @@ export default function CardStudioTry() {
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+      if (printImageRef.current) URL.revokeObjectURL(printImageRef.current)
       if (statusTimer.current) window.clearTimeout(statusTimer.current)
       disposeMirror()
     }
@@ -270,7 +280,6 @@ export default function CardStudioTry() {
   // ---- deep-link bootstrap (once) ----
   // `?b=` is validated by the tool route, so it survives client-side
   // navigation instead of only being readable on a cold load.
-  const { b: shareParam } = useSearch({ from: '/$locale/tools/$slug' })
   const bootstrapped = useRef(false)
   useEffect(() => {
     if (bootstrapped.current || typeof window === 'undefined') return
@@ -293,34 +302,43 @@ export default function CardStudioTry() {
     dispatch({ type: 'replace', doc: { blocks: hydrated, style: styleOverride } })
   }, [style, dispatch, shareParam])
 
-  // ---- template thumbnails (rendered on demand when the Design picker opens) ----
+  // ---- template thumbnails (rendered once per locale in small non-blocking chunks) ----
   useEffect(() => {
     if (!templatesOpen || typeof document === 'undefined') return
     let cancelled = false
-    const sample: ResolvedBlock = resolved?.[0] ?? ({
-      key: 'sample',
+    const sample: ResolvedBlock = {
+      key: `sample-${locale}`,
       label: c.labelDua,
       arabic: HISN_DUAS[0]?.arabic ?? '',
       basmala: null,
-      citation: HISN_DUAS[0] ? `${HISN_DUAS[0].titleEn} — ${HISN_DUAS[0].source}` : '',
+      citation: HISN_DUAS[0]
+        ? `${locale === 'ar' ? HISN_DUAS[0].titleAr : HISN_DUAS[0].titleEn} — ${HISN_DUAS[0].source}`
+        : '',
       unverified: false,
       provenance: { kind: 'dua', id: 'sample', source: '', hisnRef: '' },
-    } as ResolvedBlock)
+    }
     const sampleFooter = buildCardFooter([sample], locale)
     ;(async () => {
-      const next: Record<string, string> = {}
-      for (const template of TEMPLATES) {
+      const CHUNK = 4
+      for (let i = 0; i < TEMPLATES.length; i += CHUNK) {
         if (cancelled) return
-        const dataUrl = await renderThumbnail(template, sample, sampleFooter, locale)
-        if (dataUrl) next[template.id] = dataUrl
+        const batch: Record<string, string> = {}
+        const slice = TEMPLATES.slice(i, i + CHUNK)
+        for (const template of slice) {
+          if (cancelled) return
+          const dataUrl = await renderThumbnail(template, sample, sampleFooter, locale)
+          if (dataUrl) batch[template.id] = dataUrl
+        }
         if (cancelled) return
-        setThumbnails((prev) => ({ ...prev, ...next }))
+        setThumbnails((prev) => ({ ...prev, ...batch }))
+        // Yield a frame between chunks so scrolling/tapping stays responsive.
+        await new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined)))
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [templatesOpen, resolved, locale, c.labelDua])
+  }, [templatesOpen, locale, c.labelDua])
 
   // ---- exports ----
   async function renderCurrent() {
@@ -335,7 +353,7 @@ export default function CardStudioTry() {
       format: style.format,
       scale: style.resolution === 'full' ? 2 : 1,
       metadata: { Description: footer, Software: 'Card Studio v2' },
-      qrPayload: includeQr ? linkPayload : null,
+      qrPayload,
     })
   }
 
@@ -365,8 +383,9 @@ export default function CardStudioTry() {
     setBatchBusy(true)
     try {
       const entries: { name: string; data: Uint8Array }[] = []
+      const scale: 1 | 2 = style.resolution === 'full' ? 2 : 1
       for (const block of resolved) {
-        // Build a single-block project reference for the QR on this card.
+        // Build a single-block project reference and per-block footer for this card.
         const spec: CardBlock = (block.provenance.kind === 'ayah'
           ? { id: 'b', kind: 'ayah', surah: block.provenance.surah, ayahStart: block.provenance.ayahStart, ayahEnd: block.provenance.ayahEnd }
           : block.provenance.kind === 'dua'
@@ -374,20 +393,24 @@ export default function CardStudioTry() {
             : block.provenance.id
               ? { id: 'b', kind: 'quote', quoteId: block.provenance.id }
               : { id: 'b', kind: 'quote', manual: { text: block.arabic, author: block.provenance.author, work: block.provenance.work, locator: block.provenance.locator } })
+        const singleDoc: CardDoc = { blocks: [spec], style }
+        const blockFooter = buildCardFooter([block], locale)
         const single = await renderCard({
           blocks: [block],
           templateId: style.template,
           frame: style.frame,
           layout: style.layout,
           locale,
-          footer,
-          format: 'png',
-          scale: 1,
-          metadata: { Description: footer, Software: 'Card Studio v2' },
-          qrPayload: includeQr ? encodeDeepLink({ blocks: [spec], style }) : null,
+          footer: blockFooter,
+          format: style.format,
+          scale,
+          metadata: { Description: blockFooter, Software: 'Card Studio v2' },
+          qrPayload: includeQr
+            ? fitQrPayload(shareUrl(locale, singleDoc), encodeDeepLink(singleDoc))
+            : null,
         })
         entries.push({
-          name: `card-${String(entries.length + 1).padStart(2, '0')}.png`,
+          name: `card-${String(entries.length + 1).padStart(2, '0')}.${FORMAT_EXT[single.actualFormat]}`,
           data: new Uint8Array(await single.blob.arrayBuffer()),
         })
       }
@@ -422,13 +445,20 @@ export default function CardStudioTry() {
         if (prev) URL.revokeObjectURL(prev)
         return URL.createObjectURL(blob)
       })
-      document.body.classList.add('printing-card-studio', `cs-paper-${printPaper}`)
+      const paperClass = `cs-paper-${printPaper}`
+      document.body.classList.add('printing-card-studio', paperClass)
+      let cleaned = false
+      const cleanup = () => {
+        if (cleaned) return
+        cleaned = true
+        document.body.classList.remove('printing-card-studio', paperClass)
+        window.removeEventListener('afterprint', cleanup)
+      }
+      window.addEventListener('afterprint', cleanup, { once: true })
       window.setTimeout(() => {
         window.print()
-        window.setTimeout(
-          () => document.body.classList.remove('printing-card-studio', `cs-paper-${printPaper}`),
-          5000,
-        )
+        // Safety net if a browser never dispatches `afterprint`.
+        window.setTimeout(cleanup, 60_000)
       }, 80)
     } catch {
       setPreviewError('failed')
@@ -745,13 +775,13 @@ export default function CardStudioTry() {
               ⤢
             </button>
           </div>
-          <div className="mt-2 flex max-h-[46vh] items-center justify-center">
-            {previewBusy && (
+          <div className="relative mt-2 flex max-h-[46vh] items-center justify-center">
+            {previewBusy && !preview && (
               <p className="py-10 text-center text-sm text-muted" role="status">
                 {c.previewRendering}
               </p>
             )}
-            {!previewBusy && previewError && (
+            {previewError && (
               <p className="rounded-xl border border-clay/50 bg-clay-soft/60 px-4 py-3 text-center text-xs leading-5 text-clay-deep" role="alert">
                 {previewError === 'overflow' ? c.previewOverflow : c.previewFailed}
               </p>
@@ -761,18 +791,28 @@ export default function CardStudioTry() {
                 {c.previewEmpty}
               </p>
             )}
-            {!previewBusy && preview && (
-              <div className="flex max-h-full min-w-0 flex-col items-center">
+            {!previewError && preview && (
+              <div className="relative flex max-h-full min-w-0 flex-col items-center">
                 {illegible && (
                   <p className="mb-2 rounded-xl border border-clay/50 bg-clay-soft/60 px-3 py-2 text-[11px] leading-5 text-clay-deep" role="note">
                     {c.previewIllegible}
                   </p>
                 )}
-                <img
-                  src={preview.url}
-                  alt={resolved?.map((b) => b.citation).join(' · ') ?? ''}
-                  className="max-h-full w-auto max-w-full rounded-2xl border border-line/70 object-contain shadow-card"
-                />
+                <div className="relative flex max-h-full min-w-0 items-center justify-center">
+                  <img
+                    src={preview.url}
+                    alt={resolved?.map((b) => b.citation).join(' · ') ?? ''}
+                    className={`max-h-full w-auto max-w-full rounded-2xl border border-line/70 object-contain shadow-card transition-opacity duration-150 ${previewBusy ? 'opacity-65' : 'opacity-100'}`}
+                  />
+                  {previewBusy && (
+                    <span
+                      role="status"
+                      className="pointer-events-none absolute rounded-full border border-line/80 bg-paper/90 px-3 py-1 text-[11px] font-semibold text-ink shadow-card backdrop-blur-sm"
+                    >
+                      {c.previewRendering}
+                    </span>
+                  )}
+                </div>
                 <p dir="ltr" className="mt-2 shrink-0 text-center font-mono-ui text-[11px] text-muted">
                   {formatBytes(preview.size)}
                 </p>

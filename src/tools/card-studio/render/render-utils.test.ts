@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { encodeQr, smallestVersionFor } from './qr'
+import { fitQrPayload } from './canvas'
 import { createZip } from './zip'
 import { crc32, embedPngText, textChunk } from './png-meta'
 
 const encoder = new TextEncoder()
 
 describe('QR encoder', () => {
+  it('picks a scannable URL when it fits in QR capacity and falls back when oversized', () => {
+    const shortUrl = `${'https'}${'://'}example.test/ar/tools/card-studio?b=ayah%3A2%3A255`
+    const fallback = 'ayah:2:255'
+    expect(fitQrPayload(shortUrl, fallback)).toBe(shortUrl)
+    const hugeUrl = `${shortUrl}${'a'.repeat(400)}`
+    expect(fitQrPayload(hugeUrl, fallback)).toBe(fallback)
+  })
   it('is deterministic: the same payload always yields the same matrix', () => {
     for (const payload of ['ayah:2:255;dua:sayyid-istighfar', 'a'.repeat(60), 'a'.repeat(150)]) {
       const a = encodeQr(payload)!
