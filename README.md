@@ -2,12 +2,12 @@
 
 A collection of free, open-source web tools for the Muslim community. Nothing to install — every tool opens right in your browser, states exactly where your data goes, and is labelled honestly about what works today.
 
-**Status:** early development. The site is live; most tools are in the design or experimental phase. See the [tool directory](https://github.com/SalehAlobaylan/waqf-toolkit#readme) for per-project status.
+**Status:** early development. The site is live with 6 runnable experimental tools and 8 archived utility specs. See the [catalog (`src/data/tools.ts`)](src/data/tools.ts) for per-project status.
 
 ## Principles
 
 1. **Instant & everywhere** — tools are websites: open the link and use them from any device. No installs, no accounts.
-2. **Honest status** — every project is labelled `Available`, `Experimental`, or `Planned`. Unfinished work is never presented as finished.
+2. **Honest status** — every project is labelled `Available`, `Experimental`, `Planned`, or `Archived`. Unfinished work is never presented as finished.
 3. **Limits are visible** — each tool documents its calculation methodology, its data sources, and exactly where processing happens: your browser, our server, or a named third-party API.
 4. **Open stack** — everything is open source under OSI-approved licenses (Apache-2.0, MIT, GPL-3.0, AGPL-3.0 depending on the project).
 
@@ -19,6 +19,8 @@ A collection of free, open-source web tools for the Muslim community. Nothing to
 | Prayer Times Calculator | Everyday | Experimental | Prayer times with documented methodology |
 | Hijri–Gregorian Converter | Everyday | Experimental | Convert Gregorian ↔ Hijri — Umm al-Qura or Civil |
 | Zakat Calculator | Everyday | Experimental | Organize monetary assets and estimate Zakat |
+| Adhkar Companion | Everyday | Experimental | Morning & evening adhkar counter, card export, and printable booklet |
+| Card Studio | Everyday | Experimental | Compose Quran, dua, and quote cards across 23 templates |
 | Video Music Remover | Media | Archived | Separate voice from background music in video |
 | Subtitle Cleaner | Media | Archived | Clean subtitle files without changing meaning |
 | Image Metadata Remover | Privacy | Archived | Remove hidden metadata from images |
@@ -46,6 +48,8 @@ Requires Node 20+ and [pnpm](https://pnpm.io).
 pnpm install
 pnpm dev        # start dev server on :3000
 pnpm build      # production build
+pnpm budget     # verify bundle & font size budgets
+pnpm test       # vitest suite
 pnpm lint       # eslint
 pnpm typecheck  # type-check
 ```
