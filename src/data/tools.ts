@@ -650,6 +650,93 @@ export const TOOLS: Tool[] = [
     featured: false,
     updatedAt: '2026-12-31',
   },
+  {
+    slug: 'wasiyyah-builder',
+    name: 'Islamic Will & Amanah Worksheet',
+    shortDescription:
+      'Prepare a RAM-only Wasiyyah draft with a 1/3 stress-test, heir-conflict check, and AES-256 encrypted local backup.',
+    description:
+      'Structures funeral costs, debts/mahr/zakat, voluntary bequests (≤ 1/3 of net estate with a -50% drop stress test and no-bequest-to-heir warning), and a separate confidential digital-legacy annex. Draft worksheet only — not a fatwa or notarized deed.',
+    category: 'Privacy',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript', 'Web Crypto API'],
+    processing: 'browser',
+    processingNote:
+      'RAM-only by default — never written to localStorage or sent to any server. Optional AES-256-GCM backup stays on your device.',
+    translations: {
+      ar: {
+        name: 'منشئ مسودة الوصية والأمانات',
+        shortDescription:
+          'أعدّ مسودة وصية خاصة في الذاكرة المؤقتة مع حارس الثلث وكشف «لا وصية لوارث» وتشفير AES-256 محلي.',
+        description:
+          'يرتّب حقوق التركة (التجهيز، الديون والزكاة، الوصية ضمن الثلث مع اختبار هبوط 50%، وكشف الوصية لوارث) ويفصل ورقة التوثيق والشهود عن ملحق الأمانات الرقمية. ورقة تحضيرية فقط وليست فتوى ولا صكاً موثّقاً.',
+        processingNote:
+          'تعمل في الذاكرة المؤقتة (RAM) فقط — لا تُخزَّن في المتصفح ولا تُرسل لأي خادم، مع نسخ احتياطي مشفّر محلياً عند الطلب.',
+      },
+    },
+    supportedFormats: ['PDF', 'JSON'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'faraid-explainer',
+    name: 'Visual Faraid Inheritance Explainer',
+    shortDescription:
+      'Explore Islamic inheritance shares with exact BigInt fractions, Awl/Radd/Umariyyatan handling, and Quranic proof cards.',
+    description:
+      'Calculates exact rational shares (no floating-point rounding drift) with a visual SVG waterfall, base-to-final denominator tracking (Awl, Radd, Umariyyatan, Hajb al-Nuqsan), and Quranic citations. Educational explainer only — not a fatwa or probate decree.',
+    category: 'Documents',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'All estate figures and family structures stay in your browser memory — nothing is uploaded.',
+    translations: {
+      ar: {
+        name: 'شارح ومُقسّم المواريث البصري',
+        shortDescription:
+          'افهم أنصبة الميراث بكسور دقيقة (BigInt) ورسم بياني مع معالجة العول والرد والعمرية وبطاقات الدليل القرآني.',
+        description:
+          'يحسب الفروض والعصبات بكسور رياضية دقيقة بلا تقريب عشري، ويعرض أصل المسألة والعول والرد وحجب النقصان مع الاستشهاد بآيات المواريث. شارح تعليمي فقط وليس فتوى ولا بديلاً عن صك حصر الورثة.',
+        processingNote:
+          'تبقى أرقام التركة وبيانات الورثة في ذاكرة متصفحك فقط — لا يُرفع أي شيء.',
+      },
+    },
+    supportedFormats: ['PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'purification-ledger',
+    name: 'Stock & Dividend Purification Ledger',
+    shortDescription:
+      'Compute stock purification across Dividend %, Saudi per-share, or AAOIFI No. 21 methods with CSV import and 30/30/5 screening.',
+    description:
+      'Decimal-exact portfolio purification ledger supporting three methodologies, local CSV import, an AAOIFI 30/30/5 ratio scratchpad, and a charity disbursement tracker explicitly separated from Zakat.',
+    category: 'Everyday',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript', 'decimal.js'],
+    processing: 'browser',
+    processingNote:
+      'Holdings and CSV imports are processed strictly in your browser memory — never uploaded.',
+    translations: {
+      ar: {
+        name: 'دفتر تطهير الأسهم والأرباح',
+        shortDescription:
+          'احسب مبلغ التطهير بثلاث منهجيات (التوزيعات، معامل السهم السعودي، أيوفي 21) مع استيراد CSV وفحص 30/30/5.',
+        description:
+          'دفتر دقيق لحساب تطهير الأسهم باستخدام Decimal.js مع استيراد محلي لملفات CSV وفحص ضوابط أيوفي (30/30/5) ومتابعة الصرف الخيري مع التنبيه الصريح بأن التطهير ليس زكاة.',
+        processingNote:
+          'تُعالج بيانات محفظتك وملفات CSV داخل ذاكرة متصفحك بالكامل — لا تُرفع لأي خادم.',
+      },
+    },
+    supportedFormats: ['CSV', 'PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
 ]
 
 export function getTool(slug: string): Tool | undefined {

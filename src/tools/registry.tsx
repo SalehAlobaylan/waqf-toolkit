@@ -28,5 +28,8 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   'mosque-publisher': lazy(() => import('./mosque-publisher/mosque-publisher-try')),
   'khutbah-studio': lazy(() => import('./khutbah-studio/khutbah-studio-try')),
   'murajaah-planner': lazy(() => import('./murajaah-planner/murajaah-planner-try')),
+  'wasiyyah-builder': lazy(() => import('./wasiyyah-builder/wasiyyah-builder-try')),
+  'faraid-explainer': lazy(() => import('./faraid-explainer/faraid-explainer-try')),
+  'purification-ledger': lazy(() => import('./purification-ledger/purification-ledger-try')),
 }
 
