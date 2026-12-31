@@ -124,7 +124,7 @@ describe('project file and deep link', () => {
     style: { ...DEFAULT_STYLE, template: 'night-mushaf', layout: 'feature', frame: 'story' },
   }
 
-  it('round-trips a project file', () => {
+  it('round-trips a project file with complete default export settings', () => {
     const file = buildProjectFile(doc, '2026-09-13T00:00:00.000Z')
     const parsed = parseProjectFile(JSON.parse(JSON.stringify(file)))
     expect('error' in parsed).toBe(false)
@@ -132,6 +132,8 @@ describe('project file and deep link', () => {
     expect(parsed.doc.blocks).toHaveLength(2)
     expect(parsed.doc.style.template).toBe('night-mushaf')
     expect(parsed.doc.style.frame).toBe('story')
+    expect(parsed.doc.style.format).toBe('png')
+    expect(parsed.doc.style.resolution).toBe('full')
   })
 
   it('rejects a foreign or malformed project', () => {

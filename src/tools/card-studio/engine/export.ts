@@ -58,6 +58,8 @@ export function buildProjectFile(doc: CardDoc, exportedAt: string): ProjectFile 
 
 const FRAMES = ['square', 'portrait', 'story'] as const
 const DIGITS = ['latn', 'arab'] as const
+const FORMATS = ['png', 'jpeg', 'webp'] as const
+const RESOLUTIONS = ['full', 'compact'] as const
 
 /** Defensive: a project file is untrusted input even from our own site. */
 export function parseProjectFile(raw: unknown): { doc: CardDoc } | { error: 'shape' } {
@@ -69,16 +71,28 @@ export function parseProjectFile(raw: unknown): { doc: CardDoc } | { error: 'sha
   }
   const style = file.style
   if (!style || typeof style !== 'object') return { error: 'shape' }
-  const template = typeof style.template === 'string' && isValidTemplateId(style.template)
-    ? style.template
+  const rawStyle = style as Record<string, unknown>
+  const template = typeof rawStyle.template === 'string' && isValidTemplateId(rawStyle.template)
+    ? rawStyle.template
     : DEFAULT_TEMPLATE_ID
-  const frame = FRAMES.includes(style.frame as (typeof FRAMES)[number])
-    ? (style.frame as CardDoc['style']['frame'])
+  const frame = FRAMES.includes(rawStyle.frame as (typeof FRAMES)[number])
+    ? (rawStyle.frame as CardDoc['style']['frame'])
     : 'square'
-  const digits = DIGITS.includes(style.digits as (typeof DIGITS)[number])
-    ? (style.digits as CardDoc['style']['digits'])
+  const digits = DIGITS.includes(rawStyle.digits as (typeof DIGITS)[number])
+    ? (rawStyle.digits as CardDoc['style']['digits'])
     : 'latn'
-  const layout = style.layout === 'feature' ? 'feature' : 'classic'
+  const layout =
+    rawStyle.layout === undefined || rawStyle.layout === null
+      ? null
+      : rawStyle.layout === 'feature'
+        ? 'feature'
+        : 'classic'
+  const format = FORMATS.includes(rawStyle.format as (typeof FORMATS)[number])
+    ? (rawStyle.format as CardDoc['style']['format'])
+    : 'png'
+  const resolution = RESOLUTIONS.includes(rawStyle.resolution as (typeof RESOLUTIONS)[number])
+    ? (rawStyle.resolution as CardDoc['style']['resolution'])
+    : 'full'
   const blocks = Array.isArray(file.blocks) ? file.blocks : []
   const clean: CardBlock[] = []
   for (const block of blocks) {
@@ -114,17 +128,17 @@ export function parseProjectFile(raw: unknown): { doc: CardDoc } | { error: 'sha
     }
     if (clean.length >= MAX_BLOCKS) break
   }
-  const resolvedLayout = layout
   return {
     doc: {
       blocks: clean,
       style: {
-        ...style,
         template,
         frame,
         digits,
-        layout: resolvedLayout,
-      } as CardDoc['style'],
+        layout,
+        format,
+        resolution,
+      },
     },
   }
 }

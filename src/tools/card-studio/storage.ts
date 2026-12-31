@@ -114,7 +114,8 @@ export function sanitizeBlocks(raw: unknown): CardBlock[] {
  * explicit opt-in. Style preferences persist like other tools' display
  * preferences. A V1 draft is migrated once, on first load after the upgrade.
  */
-export function useCardStudioProject() {
+export function useCardStudioProject(options?: { skipStoredProject?: boolean }) {
+  const skipStoredProject = options?.skipStoredProject ?? false
   const [style, setStyleState] = useState<CardStyle>(DEFAULT_STYLE)
   const [state, dispatch] = useReducer(reducer, undefined, () =>
     historyFrom({ blocks: [], style: DEFAULT_STYLE }),
@@ -131,17 +132,19 @@ export function useCardStudioProject() {
       }
       if (localStorage.getItem(AUTOSAVE_KEY) === '1') {
         setAutosave(true)
-        const stored = readJSON<unknown>(PROJECT_KEY)
-        const legacy = stored ? null : readJSON<unknown>(LEGACY_DRAFT_KEY)
-        const raw = stored ?? legacy
-        if (raw) {
-          const record = raw as { blocks?: unknown; style?: unknown }
-          const nextStyle = sanitizeStyle(record.style)
-          setStyleState(nextStyle)
-          dispatch({
-            type: 'replace',
-            doc: { blocks: sanitizeBlocks(record.blocks), style: nextStyle },
-          })
+        if (!skipStoredProject) {
+          const stored = readJSON<unknown>(PROJECT_KEY)
+          const legacy = stored ? null : readJSON<unknown>(LEGACY_DRAFT_KEY)
+          const raw = stored ?? legacy
+          if (raw) {
+            const record = raw as { blocks?: unknown; style?: unknown }
+            const nextStyle = sanitizeStyle(record.style)
+            setStyleState(nextStyle)
+            dispatch({
+              type: 'replace',
+              doc: { blocks: sanitizeBlocks(record.blocks), style: nextStyle },
+            })
+          }
         }
       }
     } catch {
@@ -149,7 +152,7 @@ export function useCardStudioProject() {
     } finally {
       setHydrated(true)
     }
-  }, [])
+  }, [skipStoredProject])
 
   // Prefs always persist; the document only behind the opt-in.
   useEffect(() => {
@@ -192,5 +195,6 @@ export function useCardStudioProject() {
     autosave,
     setAutosave,
     clearProject,
+    hydrated,
   }
 }

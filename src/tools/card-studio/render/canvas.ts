@@ -30,7 +30,7 @@ import {
   type MeasuredLine,
 } from '../engine/layout'
 import type { Measurer } from '../engine/linebreak'
-import { createDomMirror, createStubMeasure, type DomMirror } from '../engine/measure'
+import { createCanvasMeasure, createStubMeasure, type DomMirror } from '../engine/measure'
 import { getTemplate, type FrameId, type Template } from '../engine/templates'
 import { getPalette, type CardPalette } from './palette'
 import { drawBackground } from './patterns'
@@ -66,16 +66,25 @@ export type RenderedCard = {
 }
 
 let mirror: DomMirror | null = null
+let fontsReady: Promise<void> | null = null
+const thumbnailCache = new Map<string, string>()
 
 function getMirror(): Measurer {
   if (typeof document === 'undefined') return createStubMeasure()
-  if (!mirror) mirror = createDomMirror()
+  if (!mirror) mirror = createCanvasMeasure()
   return mirror
 }
 
 export function disposeMirror() {
   mirror?.dispose()
   mirror = null
+  fontsReady = null
+}
+
+/** Picks the clickable URL for the QR when it fits in QR v1..10, else falls back to compact deep link. */
+export function fitQrPayload(url: string, fallback: string): string {
+  if (encodeQr(url)) return url
+  return fallback
 }
 
 const FONT_TIMEOUT_MS = 3000
@@ -90,12 +99,16 @@ const REQUIRED_FONTS = [
 
 async function ensureFonts() {
   if (typeof document === 'undefined' || !('fonts' in document)) return
-  await Promise.race([
-    Promise.all(REQUIRED_FONTS.map((font) => document.fonts.load(font).catch(() => []))),
-    new Promise((resolve) => window.setTimeout(resolve, FONT_TIMEOUT_MS)),
-  ])
-  // Clear cached measurements so the first layout uses real font metrics.
-  await mirror?.load(REQUIRED_FONTS)
+  if (!fontsReady) {
+    fontsReady = (async () => {
+      await Promise.race([
+        Promise.all(REQUIRED_FONTS.map((font) => document.fonts.load(font).catch(() => []))),
+        new Promise((resolve) => window.setTimeout(resolve, FONT_TIMEOUT_MS)),
+      ])
+      await mirror?.load(REQUIRED_FONTS)
+    })()
+  }
+  await fontsReady
 }
 
 function tracked(ctx: CanvasRenderingContext2D, value: string, str: string) {
@@ -334,18 +347,22 @@ export async function renderCard(opts: CardRenderOptions): Promise<RenderedCard>
   return { blob, actualFormat, layout: painted.layout, qrVersion: painted.qrVersion }
 }
 
-/** Small preview (compact scale) for the live canvas. */
-export async function renderPreview(opts: Omit<CardRenderOptions, 'scale' | 'format'>): Promise<RenderedCard> {
+/** Small preview (compact scale) for the live canvas — skips PNG chunk re-encoding. */
+export async function renderPreview(opts: Omit<CardRenderOptions, 'scale' | 'format' | 'metadata'>): Promise<RenderedCard> {
   return renderCard({ ...opts, scale: 1, format: 'png' })
 }
 
-/** 270px template thumbnail rendered from the real engine. */
+/** 270px template thumbnail rendered from the real engine and cached per (template, locale). */
 export async function renderThumbnail(
   template: Template,
   sampleBlock: ResolvedBlock,
   footer: string,
   locale: Locale,
 ): Promise<string | null> {
+  const cacheKey = `${template.id}|${locale}|${sampleBlock.key}`
+  const cached = thumbnailCache.get(cacheKey)
+  if (cached) return cached
+
   const scale = 0.25 // 1080 * 0.25 = 270
   const measure = getMirror()
   try {
@@ -363,7 +380,9 @@ export async function renderThumbnail(
       measure,
       scale,
     )
-    return painted.ctx.canvas.toDataURL('image/png')
+    const dataUrl = painted.ctx.canvas.toDataURL('image/png')
+    thumbnailCache.set(cacheKey, dataUrl)
+    return dataUrl
   } catch {
     return null
   }

@@ -38,9 +38,72 @@ const MIRROR_CSS = [
 ].join(';')
 
 /**
+ * Measures runs via an offscreen 2D canvas context — the exact same shaper
+ * that paints the final card, without mutating the DOM or forcing style/layout
+ * reflows on every word. Falls back to `createDomMirror` if 2D canvas is
+ * unavailable.
+ *
+ * Font loading is tracked per font string so `cache.clear()` only runs when a
+ * genuinely new font finishes loading (not on every paint pass).
+ */
+export function createCanvasMeasure(doc: Document = document): DomMirror {
+  const canvas = doc.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return createDomMirror(doc)
+
+  try {
+    ctx.direction = 'rtl'
+  } catch {
+    // older canvas
+  }
+
+  const cache = new Map<string, number>()
+  const loadedFonts = new Set<string>()
+  let lastFont = ''
+
+  return {
+    width(text, font) {
+      const key = `${font}\u0000${text}`
+      const hit = cache.get(key)
+      if (hit !== undefined) return hit
+      if (font !== lastFont) {
+        ctx.font = font
+        lastFont = font
+      }
+      const width = ctx.measureText(text).width
+      cache.set(key, width)
+      return width
+    },
+    async load(fonts) {
+      if (!('fonts' in doc)) return
+      const pending = fonts.filter((font) => !loadedFonts.has(font))
+      if (pending.length === 0) return
+      await Promise.all(
+        pending.map((font) =>
+          doc.fonts
+            .load(font)
+            .then(() => {
+              loadedFonts.add(font)
+            })
+            .catch(() => []),
+        ),
+      )
+      cache.clear()
+      lastFont = ''
+    },
+    dispose() {
+      cache.clear()
+      loadedFonts.clear()
+      lastFont = ''
+      canvas.width = 0
+      canvas.height = 0
+    },
+  }
+}
+
+/**
  * Measures runs in a hidden DOM node using the same font stack the canvas
- * draws with. Widths are cached per (font, text) because the same word is
- * measured on every layout pass.
+ * draws with. Kept as a fallback when 2D canvas context is unavailable.
  */
 export function createDomMirror(doc: Document = document): DomMirror {
   const host = doc.createElement('div')
@@ -50,6 +113,7 @@ export function createDomMirror(doc: Document = document): DomMirror {
   host.appendChild(node)
   doc.body.appendChild(host)
   const cache = new Map<string, number>()
+  const loadedFonts = new Set<string>()
 
   return {
     width(text, font) {
@@ -64,11 +128,23 @@ export function createDomMirror(doc: Document = document): DomMirror {
     },
     async load(fonts) {
       if (!('fonts' in doc)) return
-      await Promise.all(fonts.map((font) => doc.fonts.load(font).catch(() => [])))
+      const pending = fonts.filter((font) => !loadedFonts.has(font))
+      if (pending.length === 0) return
+      await Promise.all(
+        pending.map((font) =>
+          doc.fonts
+            .load(font)
+            .then(() => {
+              loadedFonts.add(font)
+            })
+            .catch(() => []),
+        ),
+      )
       cache.clear()
     },
     dispose() {
       cache.clear()
+      loadedFonts.clear()
       host.remove()
     },
   }
