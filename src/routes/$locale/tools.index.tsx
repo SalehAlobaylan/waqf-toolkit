@@ -111,6 +111,21 @@ function DirectoryView({
     }
   }
 
+  const [prevInitialSavedOnly, setPrevInitialSavedOnly] = useState(initialSavedOnly)
+  if (initialSavedOnly !== prevInitialSavedOnly) {
+    setPrevInitialSavedOnly(initialSavedOnly)
+    setSavedOnly(initialSavedOnly)
+  }
+
+  const toggleSavedOnly = () => {
+    const next = !savedOnly
+    setSavedOnly(next)
+    void navigate({
+      search: (prev) => ({ ...prev, filter: next ? 'saved' : undefined }),
+      replace: true,
+    })
+  }
+
   // State -> URL on every keystroke (shareable searches). `replace` keeps
   // history clean; the local state above stays authoritative while typing.
   const onSearchChange = (value: string) => {
@@ -137,6 +152,19 @@ function DirectoryView({
         key === 'all'
           ? TOOLS.length
           : TOOLS.filter((tool) => tool.category === key).length,
+      )
+    }
+    return counts
+  }, [])
+
+  const statusCounts = useMemo(() => {
+    const counts = new Map<ToolStatus | 'all', number>()
+    for (const key of ['all', ...STATUS_ORDER] as const) {
+      counts.set(
+        key,
+        key === 'all'
+          ? TOOLS.length
+          : TOOLS.filter((tool) => tool.status === key).length,
       )
     }
     return counts
@@ -170,14 +198,17 @@ function DirectoryView({
 
   const clearAll = () => {
     setSearch('')
-    void navigate({ search: (prev) => ({ ...prev, q: undefined }), replace: true })
+    void navigate({
+      search: (prev) => ({ ...prev, q: undefined, filter: undefined }),
+      replace: true,
+    })
     setCategory('all')
     setStatus('all')
     setSavedOnly(false)
   }
 
   return (
-    <main className="mx-auto max-w-[var(--shell-w)] px-5 pb-20 pt-8 lg:px-8 lg:pt-10">
+    <div className="mx-auto max-w-[var(--shell-w)] px-5 pb-20 pt-8 lg:px-8 lg:pt-10">
       {/* Head */}
       <div className="flex flex-col gap-5 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -273,45 +304,53 @@ function DirectoryView({
             ))}
           </div>
 
-          {/* Status — desktop only list with dots */}
+          {/* Status — desktop only list with dots and counts */}
           <div className="mt-7 hidden lg:block">
             <p className="eyebrow mb-2 text-muted">{t.directory.statusLabel}</p>
-            {(['all', ...STATUS_ORDER] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatus(key)}
-                aria-pressed={status === key}
-                data-testid={`button-status-${key.toLowerCase()}`}
-                className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-start text-xs transition-colors ${
-                  status === key
-                    ? 'bg-line/60 font-semibold text-ink'
-                    : 'text-muted hover:text-ink'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    key === 'available'
-                      ? 'bg-accent'
-                      : key === 'experimental'
-                        ? 'bg-clay'
-                        : key === 'planned'
-                          ? 'bg-muted'
-                          : key === 'archived'
-                            ? 'bg-muted/70'
-                            : 'border border-muted'
+            {(['all', ...STATUS_ORDER] as const).map((key) => {
+              const count = statusCounts.get(key) ?? 0
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatus(key)}
+                  aria-pressed={status === key}
+                  data-testid={`button-status-${key.toLowerCase()}`}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-start text-xs transition-colors ${
+                    status === key
+                      ? 'bg-line/60 font-semibold text-ink'
+                      : count === 0
+                        ? 'text-muted/55 hover:text-ink'
+                        : 'text-muted hover:text-ink'
                   }`}
-                />
-                {key === 'all' ? t.directory.allStatuses : t.status[key]}
-              </button>
-            ))}
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        key === 'available'
+                          ? 'bg-accent'
+                          : key === 'experimental'
+                            ? 'bg-clay'
+                            : key === 'planned'
+                              ? 'bg-muted'
+                              : key === 'archived'
+                                ? 'bg-muted/70'
+                                : 'border border-muted'
+                      }`}
+                    />
+                    {key === 'all' ? t.directory.allStatuses : t.status[key]}
+                  </span>
+                  <span className="font-mono-ui text-[10px] text-muted/70">{count}</span>
+                </button>
+              )
+            })}
           </div>
 
           {/* Saved toggle */}
           <button
             type="button"
-            onClick={() => setSavedOnly((value) => !value)}
+            onClick={toggleSavedOnly}
             aria-pressed={savedOnly}
             data-testid="button-filter-saved"
             className={`mt-7 hidden cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs transition-colors lg:flex ${
@@ -333,16 +372,18 @@ function DirectoryView({
               aria-label={t.directory.statusLabel}
               data-testid="select-status"
             >
-              <option value="all">{t.directory.allStatuses}</option>
+              <option value="all">
+                {t.directory.allStatuses} ({statusCounts.get('all')})
+              </option>
               {STATUS_ORDER.map((s) => (
                 <option key={s} value={s}>
-                  {t.status[s]}
+                  {t.status[s]} ({statusCounts.get(s) ?? 0})
                 </option>
               ))}
             </select>
             <button
               type="button"
-              onClick={() => setSavedOnly((value) => !value)}
+              onClick={toggleSavedOnly}
               aria-pressed={savedOnly}
               className={`cursor-pointer rounded-lg border px-3 py-2 text-xs ${
                 savedOnly
@@ -410,7 +451,7 @@ function DirectoryView({
           )}
         </div>
       </div>
-    </main>
+    </div>
   )
 }
 

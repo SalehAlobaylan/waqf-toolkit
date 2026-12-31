@@ -98,12 +98,14 @@ export function ToolAbout({ tool }: { tool: Tool }) {
           {text.description}
         </p>
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="eyebrow text-muted">{t.tool.formats}</dt>
-            <dd className="mt-1.5 text-ink">
-              {tool.supportedFormats.join(' · ')}
-            </dd>
-          </div>
+          {tool.supportedFormats.length > 0 && (
+            <div>
+              <dt className="eyebrow text-muted">{t.tool.formats}</dt>
+              <dd className="mt-1.5 text-ink">
+                {tool.supportedFormats.join(' · ')}
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="eyebrow text-muted">{t.tool.stack}</dt>
             <dd className="mt-1.5 text-ink">{tool.stack.join(' · ')}</dd>

@@ -13,8 +13,8 @@ import { GlobeIcon, MenuIcon, CloseIcon, StarIcon, ChevronDownIcon } from './ico
 
 export const GITHUB_REPO_URL = REPO_URL
 
-/** Tools ordered usable-first for menus: available → experimental → planned, then recent. */
-const MENU_TOOLS = [...TOOLS].sort((a, b) => {
+/** Active tools ordered usable-first for menus (archived entries live in the directory). */
+const ACTIVE_MENU_TOOLS = TOOLS.filter((tool) => tool.status !== 'archived').sort((a, b) => {
   const rank = (status: string) => STATUS_ORDER.indexOf(status as never)
   return rank(a.status) - rank(b.status) || b.updatedAt.localeCompare(a.updatedAt)
 })
@@ -58,7 +58,7 @@ export function LogoMark({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Tools ▾ dropdown: every tool one click away from any page. */
+/** Tools ▾ dropdown: every active tool one click away from any page. */
 function ToolsMenu() {
   const { locale, t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -107,7 +107,7 @@ function ToolsMenu() {
           aria-label={t.site.navTools}
           className="glass-panel absolute end-0 top-full z-50 mt-2 w-64 rounded-2xl border border-line/70 p-2"
         >
-          {MENU_TOOLS.map((tool) => {
+          {ACTIVE_MENU_TOOLS.map((tool) => {
             const text = localizedTool(tool, locale)
             return (
               <Link
@@ -209,7 +209,7 @@ export function SiteHeader() {
             </span>
           )}
         </div>
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-1 md:flex" aria-label={t.site.mainNavLabel}>
           <ToolsMenu />
           {!app && (
             <Link
@@ -272,7 +272,7 @@ export function SiteHeader() {
       </div>
 
       {menuOpen && (
-        <div className="border-t border-line/70 bg-paper/85 px-5 py-3 backdrop-blur-xl md:hidden">
+        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line/70 bg-paper/95 px-5 py-3 backdrop-blur-xl md:hidden">
           <Link
             to="/$locale/tools"
             params={{ locale }}
@@ -281,7 +281,7 @@ export function SiteHeader() {
           >
             {t.site.navTools}
           </Link>
-          {MENU_TOOLS.map((tool) => {
+          {ACTIVE_MENU_TOOLS.map((tool) => {
             const text = localizedTool(tool, locale)
             return (
               <Link
@@ -348,6 +348,8 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   const { locale, t } = useI18n()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const navigate = useNavigate()
 
   // The footer is the one solid brand surface on the site, so it runs on the
   // logo's own green and carries the knockout mark. Everything inside it is
@@ -400,17 +402,37 @@ export function SiteFooter() {
           <p className="eyebrow text-brand-olive">{t.site.footerLanguagesTitle}</p>
           <div className="mt-4 flex items-center gap-2 text-sm text-brand-cream/85">
             <GlobeIcon className="h-4 w-4 text-brand-olive" />
-            <span>English</span>
+            <button
+              type="button"
+              onClick={() => navigate({ href: switchLocalePath(pathname, 'en') })}
+              aria-current={locale === 'en' ? 'true' : undefined}
+              className={`cursor-pointer transition-colors hover:text-brand-olive ${
+                locale === 'en'
+                  ? 'font-semibold text-brand-cream underline underline-offset-4'
+                  : 'text-brand-cream/75'
+              }`}
+            >
+              English
+            </button>
             <span className="text-brand-cream/50">/</span>
-            <span>العربية</span>
+            <button
+              type="button"
+              onClick={() => navigate({ href: switchLocalePath(pathname, 'ar') })}
+              aria-current={locale === 'ar' ? 'true' : undefined}
+              className={`cursor-pointer transition-colors hover:text-brand-olive ${
+                locale === 'ar'
+                  ? 'font-semibold text-brand-cream underline underline-offset-4'
+                  : 'text-brand-cream/75'
+              }`}
+            >
+              العربية
+            </button>
           </div>
         </div>
       </div>
       <div className="mx-auto flex max-w-[var(--shell-w)] flex-col gap-2 border-t border-brand-cream/12 px-5 py-5 text-xs text-brand-cream/55 sm:flex-row sm:items-center sm:justify-between lg:px-8">
         <span>{t.site.footerNoteShort}</span>
-        <span className="font-mono-ui" dir="ltr">
-          made for useful work / 2026
-        </span>
+        <span className="font-mono-ui">{t.site.footerTaglineShort}</span>
       </div>
     </footer>
   )
