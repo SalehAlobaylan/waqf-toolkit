@@ -37,7 +37,7 @@ import { drawBackground } from './patterns'
 import { drawDivider, drawFrame, drawOrnamentSet } from './ornaments'
 import { drawQr, encodeQr } from './qr'
 import { embedPngBlob } from './png-meta'
-import type { ResolvedBlock } from '../types'
+import type { FontOverride, FontScale, ResolvedBlock } from '../types'
 
 export { FORMAT_EXT, downloadBlob, formatBytes, supportedFormats }
 
@@ -47,6 +47,8 @@ export type CardRenderOptions = {
   frame: FrameId
   /** Layout variant override; null follows the template. */
   layout?: 'classic' | 'feature' | null
+  fontScale?: FontScale
+  fontOverride?: FontOverride
   locale: Locale
   footer: string
   format: ImageFormat
@@ -168,14 +170,11 @@ function drawArabicLine(
   }
   const spaceWidth = ctx.measureText(' ').width || 0
 
-  // Justification distributes the measured slack *between* words; it never
-  // touches a letter, so the rendered string stays byte-identical to the source.
   let extra = 0
   if (justify && words.length > 1 && line.slack > 0) {
     extra = Math.min(line.slack, spaceWidth * 2.5 * (words.length - 1)) / (words.length - 1)
   }
   const total = line.width + extra * (words.length - 1)
-  // Arabic reads right to left: start at the right edge and walk leftwards.
   let right = centerX + total / 2
   ctx.textAlign = 'right'
   for (const word of words) {
@@ -234,6 +233,8 @@ async function paint(
     frame: opts.frame,
     template,
     layout: opts.layout ?? null,
+    fontScale: opts.fontScale,
+    fontOverride: opts.fontOverride,
     locale: opts.locale,
     footer: opts.footer,
     footerReserve: opts.qrPayload ? qrSize + 56 : 0,
@@ -244,20 +245,40 @@ async function paint(
   const { w, h } = layout
   const { ctx } = prepareCanvas(w, h, scale)
 
+  const bodyFamily =
+    opts.fontOverride && opts.fontOverride !== 'template'
+      ? opts.fontOverride
+      : template.fonts.body
+  const displayFamily =
+    opts.fontOverride && opts.fontOverride !== 'template'
+      ? opts.fontOverride
+      : template.fonts.display
+
   drawBackground(ctx, template.background, w, h, layout.inset, palette)
-  drawFrame(ctx, w, h, layout.inset, palette.frame, palette.frameInner)
+  drawFrame(
+    ctx,
+    w,
+    h,
+    layout.inset,
+    palette.frame,
+    palette.frameInner,
+    template.frameStyle ?? 'double',
+    palette.cardBg,
+  )
   drawOrnamentSet(ctx, template.ornaments, w, h, layout.inset, layout.ornamentY, palette.ornament)
 
   for (const block of layout.blocks) {
-    drawText(
-      ctx,
-      block.label,
-      w / 2,
-      block.labelBaseline,
-      labelFont(opts.locale, block.labelSize),
-      palette.label,
-      opts.locale === 'en' ? { dir: 'ltr', spacing: '6px' } : { dir: 'rtl' },
-    )
+    if (block.label) {
+      drawText(
+        ctx,
+        block.label,
+        w / 2,
+        block.labelBaseline,
+        labelFont(opts.locale, block.labelSize),
+        palette.label,
+        opts.locale === 'en' ? { dir: 'ltr', spacing: '6px' } : { dir: 'rtl' },
+      )
+    }
 
     block.basmalaBaselines.forEach((baseline, index) => {
       const line = block.basmalaLines[index]
@@ -267,13 +288,13 @@ async function paint(
         line,
         w / 2,
         baseline,
-        arabicFont(block.basmalaSize, 400, template.fonts.display),
+        arabicFont(block.basmalaSize, 400, displayFamily),
         palette.ink,
         true,
       )
     })
 
-    const bodyFont = arabicFont(block.arabicSize, 400, template.fonts.body)
+    const bodyFont = arabicFont(block.arabicSize, 400, bodyFamily)
     block.arabicLines.forEach((line, index) => {
       const isLast = index === block.arabicLines.length - 1
       drawArabicLine(
@@ -287,40 +308,42 @@ async function paint(
       )
     })
 
+    if (block.citationLines.length > 0) {
+      drawMetadataLines(
+        ctx,
+        block.citationLines,
+        block.citationBaselines,
+        w / 2,
+        (size) => citationFont(opts.locale, size),
+        block.citationSize,
+        palette.citation,
+        opts.locale,
+        opts.locale === 'ar',
+      )
+    }
+  }
+
+  for (const y of layout.dividers) drawDivider(ctx, w, y, palette.divider)
+
+  if (layout.footerLines.length > 0) {
     drawMetadataLines(
       ctx,
-      block.citationLines,
-      block.citationBaselines,
-      w / 2,
+      layout.footerLines,
+      layout.footerLines.map((_, index) => layout.footerY + index * layout.footerSize * 1.5),
+      layout.footerX,
       (size) => citationFont(opts.locale, size),
-      block.citationSize,
-      palette.citation,
+      layout.footerSize,
+      palette.footer,
       opts.locale,
       opts.locale === 'ar',
     )
   }
 
-  for (const y of layout.dividers) drawDivider(ctx, w, y, palette.divider)
-
-  drawMetadataLines(
-    ctx,
-    layout.footerLines,
-    layout.footerLines.map((_, index) => layout.footerY + index * layout.footerSize * 1.5),
-    layout.footerX,
-    (size) => citationFont(opts.locale, size),
-    layout.footerSize,
-    palette.footer,
-    opts.locale,
-    opts.locale === 'ar',
-  )
-
-  // QR "verify at source", bottom-end corner.
   let qrVersion: number | null = null
   if (opts.qrPayload) {
     const qr = encodeQr(opts.qrPayload)
     if (qr) {
       qrVersion = qr.version
-      // Bottom-start corner, inside the frame, clear of the reserved footer band.
       drawQr(
         ctx,
         qr,
@@ -328,7 +351,7 @@ async function paint(
         h - qrSize - layout.inset + 24,
         qrSize,
         palette.ink,
-        palette.bg,
+        palette.cardBg && template.frameStyle === 'card' ? palette.cardBg : palette.bg,
       )
     }
   }

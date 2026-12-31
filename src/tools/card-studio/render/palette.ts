@@ -10,6 +10,10 @@ import type { PaletteId } from '../engine/templates'
 
 export type CardPalette = {
   bg: string
+  /** Optional second stop for smooth gradient/floating-card backgrounds. */
+  bgEnd?: string
+  /** Optional elevated surface fill for floating card-on-canvas templates. */
+  cardBg?: string
   glow: string
   ink: string
   label: string
@@ -27,6 +31,8 @@ export type CardPalette = {
 export const CARD_PALETTES: Record<PaletteId, CardPalette> = {
   parchment: {
     bg: '#f6f2e8',
+    bgEnd: '#ece4d3',
+    cardBg: '#fcfaf5',
     glow: '#ffffff',
     ink: '#232d29',
     label: '#2e5c44',
@@ -41,6 +47,8 @@ export const CARD_PALETTES: Record<PaletteId, CardPalette> = {
   },
   forest: {
     bg: '#1f3a30',
+    bgEnd: '#142820',
+    cardBg: '#254539',
     glow: '#3c5f4c',
     ink: '#f5f2ea',
     label: '#c5d58b',
@@ -55,6 +63,8 @@ export const CARD_PALETTES: Record<PaletteId, CardPalette> = {
   },
   night: {
     bg: '#16202b',
+    bgEnd: '#0e161f',
+    cardBg: '#1c2836',
     glow: '#2b3d50',
     ink: '#f2ede2',
     label: '#d9b96a',
@@ -69,6 +79,8 @@ export const CARD_PALETTES: Record<PaletteId, CardPalette> = {
   },
   sand: {
     bg: '#efe3cf',
+    bgEnd: '#e3d0b5',
+    cardBg: '#f9f3e8',
     glow: '#fffaf0',
     ink: '#3a2c20',
     label: '#7a4a24',
@@ -83,6 +95,8 @@ export const CARD_PALETTES: Record<PaletteId, CardPalette> = {
   },
   dusk: {
     bg: '#2a2233',
+    bgEnd: '#1c1624',
+    cardBg: '#342a40',
     glow: '#4a3a5c',
     ink: '#f0e9e2',
     label: '#cfa96b',
@@ -94,6 +108,70 @@ export const CARD_PALETTES: Record<PaletteId, CardPalette> = {
     footer: '#c8bcae',
     divider: '#453a55',
     pattern: '#cfa96b',
+  },
+  ivory: {
+    bg: '#fbfaf7',
+    bgEnd: '#f1ece1',
+    cardBg: '#ffffff',
+    glow: '#ffffff',
+    ink: '#1a201e',
+    label: '#22543d',
+    citation: '#46524b',
+    frame: '#22543d',
+    frameInner: '#8ba395',
+    ornament: '#b8622a',
+    lattice: '#1a201e',
+    footer: '#545f59',
+    divider: '#d8d2c5',
+    pattern: '#22543d',
+  },
+  dawn: {
+    bg: '#f5ece6',
+    bgEnd: '#e7d5c9',
+    cardBg: '#fcf8f5',
+    glow: '#fff8f2',
+    ink: '#2b1d22',
+    label: '#7c2d3e',
+    citation: '#543c44',
+    frame: '#7c2d3e',
+    frameInner: '#b57b84',
+    ornament: '#9e4756',
+    lattice: '#2b1d22',
+    footer: '#614851',
+    divider: '#d9c3b8',
+    pattern: '#7c2d3e',
+  },
+  obsidian: {
+    bg: '#11151a',
+    bgEnd: '#1b222c',
+    cardBg: '#171d25',
+    glow: '#2a3545',
+    ink: '#f5f2eb',
+    label: '#e0bc6f',
+    citation: '#d5cfc2',
+    frame: '#e0bc6f',
+    frameInner: '#9e844c',
+    ornament: '#e0bc6f',
+    lattice: '#f5f2eb',
+    footer: '#b6b0a2',
+    divider: '#2c3540',
+    pattern: '#e0bc6f',
+  },
+  sage: {
+    bg: '#ebf1ec',
+    bgEnd: '#dae5dc',
+    cardBg: '#f6faf7',
+    glow: '#ffffff',
+    ink: '#192b22',
+    label: '#23533d',
+    citation: '#3c5347',
+    frame: '#23533d',
+    frameInner: '#7da18d',
+    ornament: '#2d6a4f',
+    lattice: '#192b22',
+    footer: '#485f53',
+    divider: '#c2d3c6',
+    pattern: '#23533d',
   },
 }
 

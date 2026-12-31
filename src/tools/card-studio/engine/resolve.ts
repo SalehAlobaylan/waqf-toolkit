@@ -115,6 +115,24 @@ export function resolveBlocks(
       continue
     }
 
+    if (block.kind === 'custom') {
+      const attr = block.attribution.trim()
+      out.push({
+        key: block.id,
+        label: '',
+        arabic: block.text.trim(),
+        basmala: null,
+        citation: attr,
+        unverified: true,
+        provenance: {
+          kind: 'custom',
+          attribution: attr,
+          verified: false,
+        },
+      })
+      continue
+    }
+
     if ('quoteId' in block) {
       const quote = CURATED_QUOTES.find((entry) => entry.id === block.quoteId)
       if (!quote) return null
@@ -180,10 +198,11 @@ export function buildCardFooter(blocks: ResolvedBlock[], locale: Locale): string
       hasQuran = true
     } else if (block.provenance.kind === 'dua') {
       sources.add(c.sourceDua)
-    } else {
+    } else if (block.provenance.kind === 'quote') {
       sources.add(c.sourceQuote)
     }
   }
+  if (sources.size === 0) return ''
   const list = [...sources].join(' · ')
   const base = c.footerSources.replace('{sources}', list)
   return `${base} ${c.footerVerify}${hasQuran ? ` ${c.footerNotMushaf}` : ''}`
@@ -195,7 +214,7 @@ export function usedDatasetIds(blocks: ResolvedBlock[]): string[] {
   for (const block of blocks) {
     if (block.provenance.kind === 'ayah') ids.add(QURAN_DATASET_ID)
     else if (block.provenance.kind === 'dua') ids.add(DUA_DATASET_ID)
-    else ids.add(QUOTE_DATASET_ID)
+    else if (block.provenance.kind === 'quote') ids.add(QUOTE_DATASET_ID)
   }
   return [...ids]
 }

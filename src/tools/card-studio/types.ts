@@ -6,7 +6,7 @@
  * another layer (METHODOLOGY.md).
  */
 
-export type BlockKind = 'ayah' | 'dua' | 'quote'
+export type BlockKind = 'ayah' | 'dua' | 'quote' | 'custom'
 
 /** Maximum combined blocks in one card. */
 export const MAX_BLOCKS = 3
@@ -24,6 +24,7 @@ export type CardBlock =
   | { id: string; kind: 'dua'; duaId: string }
   | { id: string; kind: 'quote'; quoteId: string }
   | { id: string; kind: 'quote'; manual: ManualQuote }
+  | { id: string; kind: 'custom'; text: string; attribution: string }
 
 /** The same block without its editor key (collections, deep links, imports). */
 export type CardBlockSpec =
@@ -31,12 +32,15 @@ export type CardBlockSpec =
   | { kind: 'dua'; duaId: string }
   | { kind: 'quote'; quoteId: string }
   | { kind: 'quote'; manual: ManualQuote }
+  | { kind: 'custom'; text: string; attribution: string }
 
 export type ImageFrame = 'square' | 'portrait' | 'story'
 export type CardVariant = 'classic' | 'feature'
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
 export type ImageResolution = 'full' | 'compact'
 export type Digits = 'latn' | 'arab'
+export type FontScale = 'sm' | 'md' | 'lg'
+export type FontOverride = 'template' | 'body' | 'display'
 
 export type CardStyle = {
   /** Template id from `engine/templates` (palette + type + ornaments + background). */
@@ -47,6 +51,14 @@ export type CardStyle = {
   format: ImageFormat
   resolution: ImageResolution
   digits: Digits
+  /** Relative text size adjustment (`md` follows template defaults). */
+  fontScale?: FontScale
+  /** Font family override (`template` follows the template's pairing). */
+  fontOverride?: FontOverride
+  /** Whether to render the source/attribution footer band. */
+  showFooter?: boolean
+  /** Optional personal handle or dedication rendered in the footer area. */
+  signature?: string
 }
 
 export const DEFAULT_STYLE: CardStyle = {
@@ -78,6 +90,11 @@ export type BlockProvenance =
       work: string
       locator: string
       verified: boolean
+    }
+  | {
+      kind: 'custom'
+      attribution: string
+      verified: false
     }
 
 /** A block ready to render: display strings plus provenance. */

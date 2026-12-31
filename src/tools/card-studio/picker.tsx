@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useI18n, type Locale } from '@/i18n'
 import { Button, inputClasses } from '@/components/ui'
 import { matchesText } from './engine/search'
-import { canAddBlock, manualQuoteBlock } from './engine/blocks'
+import { canAddBlock, customTextBlock, manualQuoteBlock } from './engine/blocks'
 import { localizeDigits, validateManualQuote } from './engine/resolve'
 import { DUA_CATEGORIES, HISN_DUAS, type DuaCategory, type DuaEntry } from './data/duas'
 import { CURATED_QUOTES, type CuratedQuote } from './data/quotes'
@@ -18,27 +18,39 @@ import {
 } from './types'
 
 /**
- * The text picker — the primary surface of the tool.
+ * The text picker — the primary content surface of Card Studio.
  *
- * Choosing the text is the work; the canvas is the confirmation. So this owns
- * the widest column in the workspace, and it replaces the old design where the
- * same surface was a 320px rail and Quran was reachable only through three
- * `<select>` dropdowns — which meant you had to already know the surah number
- * *and* count to the verse.
- *
- * Extracted from `card-studio-try.tsx` so the try component stays about the
- * tool, and so the pieces can be reasoned about (and changed) on their own.
- *
- * The Quran cache stays with the parent, which needs it to resolve blocks for
- * the canvas. This component only asks for what it needs via `ensureSurah`.
+ * Four clean paths: Prophetic Duas (categorized), Quran (with topic shortcuts,
+ * direct `2:255` reference jump, and in-surah filtering), Custom Free Text
+ * (only the text is required), and Scholar Quotes.
  */
 
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
-type Kind = 'dua' | 'ayah' | 'quote'
+type Kind = 'dua' | 'ayah' | 'custom' | 'quote'
 
 const EMPTY_MANUAL: ManualQuote = { text: '', author: '', work: '', locator: '' }
+
+type QuranShortcut = {
+  id: string
+  nameAr: string
+  nameEn: string
+  surah: number
+  ayahStart: number
+  ayahEnd: number
+}
+
+const QURAN_SHORTCUTS: QuranShortcut[] = [
+  { id: 'kursi', nameAr: 'آية الكرسي', nameEn: 'Ayat al-Kursi', surah: 2, ayahStart: 255, ayahEnd: 255 },
+  { id: 'baqarah-end', nameAr: 'أواخر البقرة', nameEn: 'End of Al-Baqarah', surah: 2, ayahStart: 285, ayahEnd: 286 },
+  { id: 'serenity', nameAr: 'السكينة', nameEn: 'Serenity', surah: 13, ayahStart: 28, ayahEnd: 28 },
+  { id: 'ease', nameAr: 'الفرج واليسر', nameEn: 'Relief & Ease', surah: 94, ayahStart: 5, ayahEnd: 6 },
+  { id: 'mercy', nameAr: 'الرحمة والمغفرة', nameEn: 'Mercy', surah: 39, ayahStart: 53, ayahEnd: 53 },
+  { id: 'hasanah', nameAr: 'ربنا آتنا حسنة', nameEn: 'Good in Both Worlds', surah: 2, ayahStart: 201, ayahEnd: 201 },
+  { id: 'noor', nameAr: 'آية النور', nameEn: 'Verse of Light', surah: 24, ayahStart: 35, ayahEnd: 35 },
+  { id: 'shukr', nameAr: 'الشكر', nameEn: 'Gratitude', surah: 14, ayahStart: 7, ayahEnd: 7 },
+]
 
 /** Mirrors the parent's `StatusKey`; the parent owns the copy. */
 export type PickerNotice = 'limit' | 'duplicate' | 'slotFull'
@@ -63,9 +75,23 @@ export function TextPicker(props: TextPickerProps) {
   const c = t.cardStudio
   const [tab, setTab] = useState<Kind>('dua')
   const [query, setQuery] = useState('')
+  const [insideSurah, setInsideSurah] = useState(false)
 
   const chosenKeys = useMemo(() => new Set(props.blocks.map(blockKey)), [props.blocks])
   const slotsLeft = MAX_BLOCKS - props.blocks.length
+
+  const tabLabel = (key: Kind) => {
+    switch (key) {
+      case 'dua':
+        return c.tabDua
+      case 'ayah':
+        return c.tabAyah
+      case 'custom':
+        return c.tabCustom
+      case 'quote':
+        return c.tabQuote
+    }
+  }
 
   return (
     <section aria-labelledby="card-studio-add" className="flex h-full flex-col">
@@ -85,8 +111,7 @@ export function TextPicker(props: TextPickerProps) {
         </p>
       </div>
 
-      {/* Occasions are an entry point, not a fourth kind of text, so they sit
-          above the tabs as quick starts rather than competing with them. */}
+      {/* Single-row horizontally scrollable occasions strip so it never pushes content down */}
       <OccasionStrip
         onPick={(specs) => {
           let added = 0
@@ -104,9 +129,9 @@ export function TextPicker(props: TextPickerProps) {
       <div
         role="tablist"
         aria-label={c.chooseTitle}
-        className="mt-4 flex flex-wrap gap-1 rounded-full border border-line/80 p-1"
+        className="mt-3 flex flex-wrap gap-1 rounded-full border border-line/80 p-1"
       >
-        {(['dua', 'ayah', 'quote'] as const).map((key) => (
+        {(['dua', 'ayah', 'custom', 'quote'] as const).map((key) => (
           <button
             key={key}
             type="button"
@@ -115,43 +140,64 @@ export function TextPicker(props: TextPickerProps) {
             onClick={() => {
               setTab(key)
               setQuery('')
+              setInsideSurah(false)
             }}
-            className={`rounded-full px-4 py-1.5 text-xs font-bold ${FOCUS_RING} ${
+            className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${FOCUS_RING} ${
               tab === key
                 ? 'bg-accent text-paper'
                 : 'text-muted hover:text-accent'
             }`}
           >
-            {key === 'dua' ? c.tabDua : key === 'ayah' ? c.tabAyah : c.tabQuote}
+            {tabLabel(key)}
           </button>
         ))}
       </div>
 
-      <label className="mt-4 block text-[11px] font-semibold text-muted">
-        {c.searchLabel}
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={
-            tab === 'dua'
-              ? c.duaSearchPlaceholder
-              : tab === 'ayah'
-                ? c.ayahSearchPlaceholder
-                : c.quoteSearchPlaceholder
-          }
-          dir="auto"
-          className={`${inputClasses} mt-1`}
-        />
-      </label>
+      {tab !== 'custom' && (
+        <label className="mt-3 block text-[11px] font-semibold text-muted">
+          <span className="sr-only">{c.searchLabel}</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={
+              tab === 'dua'
+                ? c.duaSearchPlaceholder
+                : tab === 'ayah'
+                  ? insideSurah
+                    ? c.ayahFilterInSurah
+                    : c.ayahSearchPlaceholder
+                  : c.quoteSearchPlaceholder
+            }
+            dir="auto"
+            className={inputClasses}
+          />
+        </label>
+      )}
 
-      <div className="mt-4 min-h-0 flex-1 lg:overflow-y-auto lg:overscroll-contain">
+      <div className="mt-3 min-h-0 flex-1 lg:overflow-y-auto lg:overscroll-contain">
         {tab === 'dua' && (
           <DuaResults {...props} query={query} chosenKeys={chosenKeys} locale={locale} />
         )}
         {tab === 'ayah' && (
-          <VerseBrowser {...props} query={query} slotsLeft={slotsLeft} />
+          <VerseBrowser
+            {...props}
+            query={query}
+            slotsLeft={slotsLeft}
+            onClearQuery={() => setQuery('')}
+            onSurahOpenChange={setInsideSurah}
+          />
         )}
-        {tab === 'quote' && <QuoteResults {...props} query={query} chosenKeys={chosenKeys} locale={locale} />}
+        {tab === 'custom' && (
+          <CustomComposer
+            slotsLeft={slotsLeft}
+            onOffer={props.onOffer}
+            onStatus={props.onStatus}
+            newBlockId={props.newBlockId}
+          />
+        )}
+        {tab === 'quote' && (
+          <QuoteResults {...props} query={query} chosenKeys={chosenKeys} locale={locale} />
+        )}
       </div>
     </section>
   )
@@ -159,11 +205,6 @@ export function TextPicker(props: TextPickerProps) {
 
 /* ------------------------------------------------------------------ rows */
 
-/**
- * One selectable result. The whole row is the control: a 65px button in a
- * 900px column wastes the space, and hunting for a small target is exactly
- * what the old rail forced on people.
- */
 function ResultRow({
   chosen,
   disabled,
@@ -190,7 +231,7 @@ function ResultRow({
       aria-pressed={chosen}
       disabled={disabled}
       data-testid="picker-row"
-      className={`flex w-full items-start gap-3 border-b border-line/50 px-4 py-3 text-start transition-colors last:border-b-0 ${FOCUS_RING} ${
+      className={`flex w-full cursor-pointer items-start gap-3 border-b border-line/50 px-4 py-3 text-start transition-colors last:border-b-0 ${FOCUS_RING} ${
         chosen
           ? 'bg-accent-soft/40'
           : disabled
@@ -232,6 +273,7 @@ function ResultRow({
 function blockKey(block: CardBlock): string {
   if (block.kind === 'ayah') return `ayah:${block.surah}:${block.ayahStart}:${block.ayahEnd}`
   if (block.kind === 'dua') return `dua:${block.duaId}`
+  if (block.kind === 'custom') return `custom:${block.text.trim()}`
   return 'quoteId' in block ? `quote:${block.quoteId}` : `manual:${block.manual.text}`
 }
 
@@ -239,16 +281,16 @@ function OccasionStrip({ onPick }: { onPick: (specs: CardBlockSpec[]) => void })
   const { locale, t } = useI18n()
   const c = t.cardStudio
   return (
-    <div className="mt-3">
+    <div className="mt-2.5">
       <p className="text-[11px] font-semibold text-muted">{c.occasionStartTitle}</p>
-      <ul className="mt-2 flex flex-wrap gap-1.5">
+      <ul className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1">
         {OCCASIONS.map((occasion) => (
-          <li key={occasion.id}>
+          <li key={occasion.id} className="shrink-0">
             <button
               type="button"
               onClick={() => onPick(occasion.blocks)}
               title={locale === 'ar' ? occasion.hintAr : occasion.hintEn}
-              className={`cursor-pointer rounded-full border border-line/80 bg-surface/70 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent/40 hover:text-accent ${FOCUS_RING}`}
+              className={`cursor-pointer whitespace-nowrap rounded-full border border-line/80 bg-surface/70 px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-accent/40 hover:text-accent ${FOCUS_RING}`}
             >
               {locale === 'ar' ? occasion.nameAr : occasion.nameEn}
             </button>
@@ -313,13 +355,13 @@ function DuaResults({
       <div
         role="group"
         aria-label={c.duaCategoryLabel}
-        className="flex flex-wrap gap-1.5"
+        className="flex gap-1.5 overflow-x-auto pb-1"
       >
         <button
           type="button"
           aria-pressed={category === 'all'}
           onClick={() => setCategory('all')}
-          className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+          className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
             category === 'all'
               ? 'border-accent bg-accent text-paper'
               : 'border-line/80 bg-surface/70 text-muted hover:border-accent/40 hover:text-accent'
@@ -338,7 +380,7 @@ function DuaResults({
               type="button"
               aria-pressed={active}
               onClick={() => setCategory(cat.id)}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
                 active
                   ? 'border-accent bg-accent text-paper'
                   : 'border-line/80 bg-surface/70 text-muted hover:border-accent/40 hover:text-accent'
@@ -382,6 +424,100 @@ function DuaResults({
           )
         })}
       </ResultList>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------- custom text */
+
+function CustomComposer({
+  slotsLeft,
+  onOffer,
+  onStatus,
+  newBlockId,
+}: {
+  slotsLeft: number
+  onOffer: (block: CardBlock) => void
+  onStatus: (notice: PickerNotice) => void
+  newBlockId: (kind: BlockKind) => string
+}) {
+  const { t } = useI18n()
+  const c = t.cardStudio
+  const [text, setText] = useState('')
+  const [attribution, setAttribution] = useState('')
+  const [error, setError] = useState(false)
+
+  const charCount = text.trim().length
+
+  return (
+    <div className="rounded-2xl border border-line/70 bg-surface/40 p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-xs font-semibold text-ink">{c.customTitle}</h3>
+        <span
+          className={`font-mono-ui text-[11px] ${
+            charCount > 320 ? 'font-bold text-clay-deep' : 'text-muted'
+          }`}
+        >
+          {c.customCharCount.replace('{count}', String(charCount))}
+        </span>
+      </div>
+      <p className="mt-1 text-[11px] leading-5 text-muted">{c.customHint}</p>
+
+      <div className="mt-3 space-y-3">
+        <label className="block text-[11px] font-semibold text-muted">
+          {c.customTextLabel}
+          <textarea
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value)
+              if (error) setError(false)
+            }}
+            placeholder={c.customTextPlaceholder}
+            dir="auto"
+            rows={4}
+            className={`${inputClasses} mt-1 resize-y font-display text-base leading-8`}
+          />
+        </label>
+
+        <label className="block text-[11px] font-semibold text-muted">
+          {c.customAttrLabel}
+          <input
+            value={attribution}
+            onChange={(event) => setAttribution(event.target.value)}
+            placeholder={c.customAttrPlaceholder}
+            dir="auto"
+            className={`${inputClasses} mt-1`}
+          />
+        </label>
+      </div>
+
+      {error && (
+        <p className="mt-2 text-xs font-semibold text-danger" role="alert">
+          {c.customInvalid}
+        </p>
+      )}
+
+      <Button
+        variant="primary"
+        disabled={slotsLeft <= 0}
+        onClick={() => {
+          if (slotsLeft <= 0) {
+            onStatus('slotFull')
+            return
+          }
+          if (!text.trim()) {
+            setError(true)
+            return
+          }
+          setError(false)
+          onOffer(customTextBlock(text, attribution, newBlockId('custom')))
+          setText('')
+          setAttribution('')
+        }}
+        className="mt-3 px-4 py-2 text-xs"
+      >
+        {c.customAdd}
+      </Button>
     </div>
   )
 }
@@ -446,79 +582,113 @@ function QuoteResults({
         ))}
       </ResultList>
 
-      {/* Manual entry is the real path for quotes: the curated set is two. */}
-      <div className="rounded-2xl border border-line/70 p-4">
-        <h3 className="text-xs font-semibold text-ink">{c.quoteCustomTitle}</h3>
-        <p className="mt-1 text-[11px] leading-5 text-muted">{c.quoteCustomNote}</p>
-        <div className="mt-3 grid grid-cols-1 gap-3 @lg:grid-cols-2">
-          <label className="text-[11px] font-semibold text-muted @lg:col-span-2">
-            {c.quoteCustomArabic}
-            <textarea
-              value={manual.text}
-              onChange={(event) => setManual({ ...manual, text: event.target.value })}
-              placeholder={c.quoteCustomArabicPlaceholder}
-              dir="rtl"
-              lang="ar"
-              spellCheck={false}
-              rows={3}
-              className={`${inputClasses} mt-1 resize-y font-display`}
-            />
-          </label>
-          {(
-            [
-              ['author', c.quoteCustomAuthor, c.quoteCustomAuthorPlaceholder],
-              ['work', c.quoteCustomWork, c.quoteCustomWorkPlaceholder],
-              ['locator', c.quoteCustomLocator, c.quoteCustomLocatorPlaceholder],
-            ] as const
-          ).map(([field, label, placeholder]) => (
-            <label key={field} className="text-[11px] font-semibold text-muted">
-              {label}
-              <input
-                value={manual[field]}
-                onChange={(event) => setManual({ ...manual, [field]: event.target.value })}
-                placeholder={placeholder}
-                dir="auto"
-                className={`${inputClasses} mt-1`}
+      <details className="group rounded-2xl border border-line/70">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-xs font-semibold text-ink">
+          <span>{c.quoteCustomTitle}</span>
+          <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="border-t border-line/60 p-4">
+          <p className="text-[11px] leading-5 text-muted">{c.quoteCustomNote}</p>
+          <div className="mt-3 grid grid-cols-1 gap-3 @lg:grid-cols-2">
+            <label className="text-[11px] font-semibold text-muted @lg:col-span-2">
+              {c.quoteCustomArabic}
+              <textarea
+                value={manual.text}
+                onChange={(event) => setManual({ ...manual, text: event.target.value })}
+                placeholder={c.quoteCustomArabicPlaceholder}
+                dir="rtl"
+                lang="ar"
+                spellCheck={false}
+                rows={3}
+                className={`${inputClasses} mt-1 resize-y font-display`}
               />
             </label>
-          ))}
+            {(
+              [
+                ['author', c.quoteCustomAuthor, c.quoteCustomAuthorPlaceholder],
+                ['work', c.quoteCustomWork, c.quoteCustomWorkPlaceholder],
+                ['locator', c.quoteCustomLocator, c.quoteCustomLocatorPlaceholder],
+              ] as const
+            ).map(([field, label, placeholder]) => (
+              <label key={field} className="text-[11px] font-semibold text-muted">
+                {label}
+                <input
+                  value={manual[field]}
+                  onChange={(event) => setManual({ ...manual, [field]: event.target.value })}
+                  placeholder={placeholder}
+                  dir="auto"
+                  className={`${inputClasses} mt-1`}
+                />
+              </label>
+            ))}
+          </div>
+          {manualError && (
+            <p className="mt-2 text-xs font-semibold text-danger" role="alert">
+              {c.quoteInvalid}
+            </p>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!validateManualQuote(manual)) {
+                setManualError(true)
+                return
+              }
+              setManualError(false)
+              onOffer(manualQuoteBlock(manual, newBlockId('quote')))
+              setManual(EMPTY_MANUAL)
+            }}
+            className="mt-3 px-4 py-2 text-xs"
+          >
+            {c.quoteCustomAdd}
+          </Button>
         </div>
-        {manualError && (
-          <p className="mt-2 text-xs font-semibold text-danger" role="alert">
-            {c.quoteInvalid}
-          </p>
-        )}
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (!validateManualQuote(manual)) {
-              setManualError(true)
-              return
-            }
-            setManualError(false)
-            onOffer(manualQuoteBlock(manual, newBlockId('quote')))
-            setManual(EMPTY_MANUAL)
-          }}
-          className="mt-3 px-4 py-2 text-xs"
-        >
-          {c.quoteCustomAdd}
-        </Button>
-      </div>
+      </details>
     </div>
   )
 }
 
 /* -------------------------------------------------------------- ayah browser */
 
-/**
- * Two-level: a searchable surah list, then that surah's verses as toggle rows.
- *
- * This replaces three `<select>` dropdowns, which required the user to know the
- * surah number and count to the verse before they could even start looking.
- * Single verses are the common case and are a row tap; ranges are the exception
- * and get an explicit from/to control, because a two-dropdown range over 286
- * options is the thing we are removing.
- */
+/** Parse direct Quran reference queries like `2:255`, `2:285-286`, or `البقرة 255`. */
+function parseAyahRef(raw: string): { surah: number; start: number; end: number } | null {
+  const cleaned = raw
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  if (!cleaned) return null
+
+  // Pattern 1: numeric `surah:start` or `surah:start-end`
+  const numMatch = cleaned.match(/^(\d{1,3})\s*[:：]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?$/)
+  if (numMatch) {
+    const surah = Number(numMatch[1])
+    const start = Number(numMatch[2])
+    const end = numMatch[3] ? Number(numMatch[3]) : start
+    const meta = SURAHS[surah - 1]
+    if (meta && start >= 1 && end >= start && end <= meta.ayahCount) {
+      return { surah, start, end }
+    }
+    return null
+  }
+
+  // Pattern 2: surah name + verse number, e.g. `البقرة 255` or `Baqarah 255-256`
+  const nameMatch = cleaned.match(/^(.+?)\s+(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?$/)
+  if (nameMatch) {
+    const namePart = nameMatch[1]!.trim()
+    const start = Number(nameMatch[2])
+    const end = nameMatch[3] ? Number(nameMatch[3]) : start
+    const meta = SURAHS.find((s) => matchesText(namePart, [s.nameAr, s.nameEn]))
+    if (meta && start >= 1 && end >= start && end <= meta.ayahCount) {
+      return { surah: meta.id, start, end }
+    }
+  }
+
+  return null
+}
+
+const PAGE_SIZE = 40
+
 function VerseBrowser({
   quran,
   quranErrors,
@@ -530,13 +700,23 @@ function VerseBrowser({
   onRemove,
   onStatus,
   newBlockId,
-}: TextPickerProps & { query: string; slotsLeft: number }) {
+  onClearQuery,
+  onSurahOpenChange,
+}: TextPickerProps & {
+  query: string
+  slotsLeft: number
+  onClearQuery: () => void
+  onSurahOpenChange: (open: boolean) => void
+}) {
   const { locale, t } = useI18n()
   const c = t.cardStudio
   const [surahId, setSurahId] = useState<number | null>(null)
   const [from, setFrom] = useState(1)
   const [to, setTo] = useState(1)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const chosenKeys = useMemo(() => new Set(blocks.map(blockKey)), [blocks])
+
+  const directRef = useMemo(() => (surahId === null ? parseAyahRef(query) : null), [surahId, query])
 
   const surahs = useMemo(
     () =>
@@ -546,57 +726,151 @@ function VerseBrowser({
     [query],
   )
 
+  const activeText = surahId !== null ? quran[surahId] : undefined
+  const filteredAyat = useMemo(() => {
+    if (!activeText) return []
+    const items = activeText.ayat.map((ayah, index) => ({ number: index + 1, ayah }))
+    if (!query.trim()) return items
+    return items.filter((item) => matchesText(query, [item.ayah, String(item.number)]))
+  }, [activeText, query])
+
   if (surahId === null) {
+    const directMeta = directRef ? SURAHS[directRef.surah - 1] : null
+    const directLabel = directRef && directMeta
+      ? `${locale === 'ar' ? directMeta.nameAr : directMeta.nameEn} ${directRef.surah}:${directRef.start}${
+          directRef.end > directRef.start ? `–${directRef.end}` : ''
+        }`
+      : null
+
     return (
-      <ResultList empty={c.duaEmpty}>
-        {surahs.map((surah) => (
-          <button
-            key={surah.id}
-            type="button"
-            onClick={() => {
-              setSurahId(surah.id)
-              setFrom(1)
-              setTo(1)
-              ensureSurah(surah.id)
-            }}
-            className={`flex w-full items-center justify-between gap-3 border-b border-line/50 px-4 py-3 text-start transition-colors last:border-b-0 hover:bg-accent-soft/25 ${FOCUS_RING}`}
-          >
-            <span className="min-w-0">
-              <span className="text-sm font-semibold text-ink">
-                {locale === 'ar' ? surah.nameAr : surah.nameEn}
+      <div className="space-y-3">
+        {/* Curated topic & famous-verse shortcuts */}
+        {!query.trim() && (
+          <div>
+            <p className="text-[11px] font-semibold text-muted">{c.ayahTopicsLabel}</p>
+            <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1">
+              {QURAN_SHORTCUTS.map((sc) => {
+                const key = `ayah:${sc.surah}:${sc.ayahStart}:${sc.ayahEnd}`
+                const chosen = chosenKeys.has(key)
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    aria-pressed={chosen}
+                    onClick={() => {
+                      ensureSurah(sc.surah)
+                      toggle(
+                        key,
+                        blocks,
+                        onOffer,
+                        onRemove,
+                        onStatus,
+                        {
+                          id: newBlockId('ayah'),
+                          kind: 'ayah',
+                          surah: sc.surah,
+                          ayahStart: sc.ayahStart,
+                          ayahEnd: sc.ayahEnd,
+                        },
+                      )
+                    }}
+                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+                      chosen
+                        ? 'border-accent bg-accent text-paper'
+                        : 'border-line/80 bg-surface/70 text-ink hover:border-accent/40 hover:text-accent'
+                    }`}
+                  >
+                    {locale === 'ar' ? sc.nameAr : sc.nameEn}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Instant 1-click reference jump (e.g. `2:255` or `البقرة 255`) */}
+        {directRef && directLabel && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft/35 px-4 py-2.5">
+            <span className="text-xs font-semibold text-ink">{directLabel}</span>
+            <Button
+              variant="primary"
+              disabled={slotsLeft <= 0}
+              onClick={() => {
+                ensureSurah(directRef.surah)
+                onOffer({
+                  id: newBlockId('ayah'),
+                  kind: 'ayah',
+                  surah: directRef.surah,
+                  ayahStart: directRef.start,
+                  ayahEnd: directRef.end,
+                })
+                onClearQuery()
+              }}
+              className="px-3 py-1.5 text-xs"
+            >
+              {c.ayahJumpAdd.replace('{ref}', `${directRef.surah}:${directRef.start}${directRef.end > directRef.start ? `-${directRef.end}` : ''}`)}
+            </Button>
+          </div>
+        )}
+
+        <ResultList empty={c.duaEmpty}>
+          {surahs.map((surah) => (
+            <button
+              key={surah.id}
+              type="button"
+              onClick={() => {
+                setSurahId(surah.id)
+                setFrom(1)
+                setTo(1)
+                setVisibleCount(PAGE_SIZE)
+                onClearQuery()
+                onSurahOpenChange(true)
+                ensureSurah(surah.id)
+              }}
+              className={`flex w-full cursor-pointer items-center justify-between gap-3 border-b border-line/50 px-4 py-3 text-start transition-colors last:border-b-0 hover:bg-accent-soft/25 ${FOCUS_RING}`}
+            >
+              <span className="min-w-0">
+                <span className="text-sm font-semibold text-ink">
+                  {locale === 'ar' ? surah.nameAr : surah.nameEn}
+                </span>
+                <span dir="ltr" className="ms-2 font-mono-ui text-[11px] text-muted">
+                  {surah.id}
+                </span>
               </span>
-              <span dir="ltr" className="ms-2 font-mono-ui text-[11px] text-muted">
-                {surah.id}
+              <span className="shrink-0 text-[11px] text-muted">
+                {locale === 'ar'
+                  ? `${surah.ayahCount} آية`
+                  : `${surah.ayahCount} ${surah.ayahCount === 1 ? c.ayahUnit : c.ayahUnitPlural}`}
               </span>
-            </span>
-            <span className="shrink-0 text-[11px] text-muted">
-              {locale === 'ar'
-                ? `${surah.ayahCount} آية`
-                : `${surah.ayahCount} ${surah.ayahCount === 1 ? c.ayahUnit : c.ayahUnitPlural}`}
-            </span>
-          </button>
-        ))}
-      </ResultList>
+            </button>
+          ))}
+        </ResultList>
+      </div>
     )
   }
 
-  const meta = SURAHS[surahId - 1]
-  const text = quran[surahId]
+  const meta = SURAHS[surahId - 1]!
+  const text = activeText
   const error = quranErrors[surahId] === true
-  // The range clamps against the loaded text, not `ayahCount` — the same rule
-  // `resolveBlocks` uses, so the browser cannot offer a verse that will not
-  // resolve.
   const maxVerse = text ? text.ayat.length : meta.ayahCount
   const start = Math.max(1, Math.min(from, to))
   const end = Math.min(maxVerse, Math.max(from, to))
+  const rangePreviewText = text ? text.ayat.slice(start - 1, end).join(' ') : ''
+
+  const shownAyat = query.trim() ? filteredAyat : filteredAyat.slice(0, visibleCount)
+  const remaining = filteredAyat.length - shownAyat.length
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setSurahId(null)}
-          className={`rounded-full border border-line/80 px-3 py-1.5 text-xs font-medium text-ink hover:border-accent/40 hover:text-accent ${FOCUS_RING}`}
+          onClick={() => {
+            setSurahId(null)
+            onClearQuery()
+            onSurahOpenChange(false)
+          }}
+          className={`cursor-pointer rounded-full border border-line/80 px-3 py-1.5 text-xs font-medium text-ink hover:border-accent/40 hover:text-accent ${FOCUS_RING}`}
         >
           ← {c.browseSurahs}
         </button>
@@ -605,59 +879,70 @@ function VerseBrowser({
         </span>
       </div>
 
-      {/* Range control. Two number inputs, not two dropdowns: 286 options in a
-          select is unusable on a phone and hostile on a desktop. */}
-      <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-line/70 bg-surface/40 p-3">
-        <label className="text-[11px] font-semibold text-muted">
-          {c.fromAyahLabel}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={maxVerse}
-            value={from}
-            onChange={(event) =>
-              setFrom(Math.max(1, Math.min(maxVerse, Number(event.target.value) || 1)))
+      {/* Range selector with live preview snippet */}
+      <div className="mt-3 rounded-xl border border-line/70 bg-surface/40 p-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-[11px] font-semibold text-muted">
+            {c.fromAyahLabel}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={maxVerse}
+              value={from}
+              onChange={(event) =>
+                setFrom(Math.max(1, Math.min(maxVerse, Number(event.target.value) || 1)))
+              }
+              dir="ltr"
+              className={`${inputClasses} mt-1 w-20 px-3 py-2`}
+            />
+          </label>
+          <label className="text-[11px] font-semibold text-muted">
+            {c.toAyahLabel}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={maxVerse}
+              value={to}
+              onChange={(event) =>
+                setTo(Math.max(1, Math.min(maxVerse, Number(event.target.value) || 1)))
+              }
+              dir="ltr"
+              className={`${inputClasses} mt-1 w-20 px-3 py-2`}
+            />
+          </label>
+          <Button
+            variant="outline"
+            disabled={slotsLeft <= 0}
+            onClick={() =>
+              onOffer({
+                id: newBlockId('ayah'),
+                kind: 'ayah',
+                surah: surahId,
+                ayahStart: start,
+                ayahEnd: end,
+              })
             }
-            dir="ltr"
-            className={`${inputClasses} mt-1 w-20 px-3 py-2`}
-          />
-        </label>
-        <label className="text-[11px] font-semibold text-muted">
-          {c.toAyahLabel}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={maxVerse}
-            value={to}
-            onChange={(event) =>
-              setTo(Math.max(1, Math.min(maxVerse, Number(event.target.value) || 1)))
-            }
-            dir="ltr"
-            className={`${inputClasses} mt-1 w-20 px-3 py-2`}
-          />
-        </label>
-        <Button
-          variant="outline"
-          disabled={slotsLeft <= 0}
-          onClick={() =>
-            onOffer({
-              id: newBlockId('ayah'),
-              kind: 'ayah',
-              surah: surahId,
-              ayahStart: start,
-              ayahEnd: end,
-            })
-          }
-          className="px-3 py-2 text-xs"
-        >
-          {c.addRange}
-        </Button>
-        <span dir="ltr" className="ms-auto font-mono-ui text-[11px] text-muted">
-          {surahId}:{start}
-          {end > start ? `-${end}` : ''}
-        </span>
+            className="px-3 py-2 text-xs"
+          >
+            {c.addRange}
+          </Button>
+          <span dir="ltr" className="ms-auto font-mono-ui text-[11px] text-muted">
+            {surahId}:{start}
+            {end > start ? `-${end}` : ''}
+          </span>
+        </div>
+        {rangePreviewText && end > start && (
+          <div className="mt-2.5 border-t border-line/50 pt-2">
+            <p className="text-[10px] font-semibold text-muted">
+              {c.ayahRangePreview.replace('{count}', String(end - start + 1))}
+            </p>
+            <p dir="rtl" lang="ar" className="mt-0.5 line-clamp-2 font-display text-xs leading-6 text-muted">
+              {rangePreviewText}
+            </p>
+          </div>
+        )}
       </div>
 
       {!text && !error && (
@@ -672,28 +957,42 @@ function VerseBrowser({
       )}
 
       {text && (
-        <ul className="mt-3 overflow-hidden rounded-xl border border-line/70">
-          {text.ayat.map((ayah, index) => {
-            const number = index + 1
-            const key = `ayah:${surahId}:${number}:${number}`
-            return (
-              <ResultRow
-                key={number}
-                chosen={chosenKeys.has(key)}
-                title={`${surahId}:${number}`}
-                arabic={ayah}
-                onToggle={() => toggle(
-                  key,
-                  blocks,
-                  onOffer,
-                  onRemove,
-                  onStatus,
-                  { id: newBlockId('ayah'), kind: 'ayah', surah: surahId, ayahStart: number, ayahEnd: number },
-                )}
-              />
-            )
-          })}
-        </ul>
+        <>
+          <ul className="mt-3 overflow-hidden rounded-xl border border-line/70">
+            {shownAyat.length === 0 ? (
+              <li className="px-4 py-6 text-center text-xs text-muted">{c.duaEmpty}</li>
+            ) : (
+              shownAyat.map(({ number, ayah }) => {
+                const key = `ayah:${surahId}:${number}:${number}`
+                return (
+                  <ResultRow
+                    key={number}
+                    chosen={chosenKeys.has(key)}
+                    title={`${surahId}:${number}`}
+                    arabic={ayah}
+                    onToggle={() => toggle(
+                      key,
+                      blocks,
+                      onOffer,
+                      onRemove,
+                      onStatus,
+                      { id: newBlockId('ayah'), kind: 'ayah', surah: surahId, ayahStart: number, ayahEnd: number },
+                    )}
+                  />
+                )
+              })
+            )}
+          </ul>
+          {remaining > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              className="mt-3 w-full py-2 text-xs"
+            >
+              {c.ayahLoadMore.replace('{remaining}', String(remaining))}
+            </Button>
+          )}
+        </>
       )}
     </div>
   )
@@ -720,11 +1019,6 @@ function ResultList({
   )
 }
 
-/**
- * Whole-row toggle. Adding and removing share one control so the row always
- * means the same thing; `canAddBlock` is still the authority, and its reason is
- * surfaced rather than swallowed.
- */
 function toggle(
   key: string,
   blocks: CardBlock[],

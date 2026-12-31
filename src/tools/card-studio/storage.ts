@@ -41,11 +41,13 @@ const FORMATS = ['png', 'jpeg', 'webp'] as const
 const RESOLUTIONS = ['full', 'compact'] as const
 const DIGITS = ['latn', 'arab'] as const
 const LAYOUTS = ['classic', 'feature'] as const
+const FONT_SCALES = ['sm', 'md', 'lg'] as const
+const FONT_OVERRIDES = ['template', 'body', 'display'] as const
 
 export function sanitizeStyle(raw: unknown): CardStyle {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_STYLE }
   const r = raw as Record<string, unknown>
-  return {
+  const out: CardStyle = {
     template:
       typeof r.template === 'string' && isValidTemplateId(r.template)
         ? r.template
@@ -58,6 +60,19 @@ export function sanitizeStyle(raw: unknown): CardStyle {
     resolution: oneOf(r.resolution, RESOLUTIONS, DEFAULT_STYLE.resolution),
     digits: oneOf(r.digits, DIGITS, DEFAULT_STYLE.digits),
   }
+  if (typeof r.fontScale === 'string' && (FONT_SCALES as readonly string[]).includes(r.fontScale)) {
+    out.fontScale = r.fontScale as CardStyle['fontScale']
+  }
+  if (typeof r.fontOverride === 'string' && (FONT_OVERRIDES as readonly string[]).includes(r.fontOverride)) {
+    out.fontOverride = r.fontOverride as CardStyle['fontOverride']
+  }
+  if (typeof r.showFooter === 'boolean') {
+    out.showFooter = r.showFooter
+  }
+  if (typeof r.signature === 'string' && r.signature.length <= 80) {
+    out.signature = r.signature
+  }
+  return out
 }
 
 function str(value: unknown, max = MAX_FIELD): string | null {
@@ -90,6 +105,12 @@ export function sanitizeBlocks(raw: unknown): CardBlock[] {
       const duaId = str(b.duaId, 64)
       if (!duaId) continue
       out.push({ id, kind: 'dua', duaId })
+    } else if (b.kind === 'custom') {
+      const text = str(b.text, MAX_TEXT)
+      if (!text) continue
+      const attribution =
+        typeof b.attribution === 'string' && b.attribution.length <= MAX_FIELD ? b.attribution : ''
+      out.push({ id, kind: 'custom', text, attribution })
     } else if (b.kind === 'quote') {
       if (typeof b.quoteId === 'string' && b.quoteId.trim() !== '') {
         out.push({ id, kind: 'quote', quoteId: b.quoteId })

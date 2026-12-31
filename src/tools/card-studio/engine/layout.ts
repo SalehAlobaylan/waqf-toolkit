@@ -15,7 +15,7 @@ import type { Locale } from '@/i18n'
 export type { Measurer, MeasuredLine }
 import { breakIntoLines, type Measurer, type MeasuredLine } from './linebreak'
 import type { FrameId, LayoutVariant, Template } from './templates'
-import type { ResolvedBlock } from '../types'
+import type { FontOverride, FontScale, ResolvedBlock } from '../types'
 
 /** Shared font stacks so measurement and drawing can never disagree. */
 export function arabicFont(size: number, weight = 400, family: 'body' | 'display' = 'body') {
@@ -142,6 +142,12 @@ export type CardLayout = {
   scale: number
 }
 
+const FONT_SCALE_FACTOR: Record<FontScale, number> = {
+  sm: 0.86,
+  md: 1,
+  lg: 1.16,
+}
+
 /** Metadata lines (citations, footer): shrink-then-ellipsize is allowed here. */
 function fitMeta(
   measure: Measurer,
@@ -152,6 +158,7 @@ function fitMeta(
   startSize: number,
   minSize: number,
 ): { size: number; lines: string[] } {
+  if (!text.trim()) return { size: startSize, lines: [] }
   let size = startSize
   for (;;) {
     const font = fontFor(size)
@@ -191,8 +198,9 @@ type PlanOpts = {
 
 function planBlock(measure: Measurer, block: ResolvedBlock, opts: PlanOpts): BlockLayout {
   const { locale, labelSize, arabicSize, citationSize, contentWidth, lineHeight } = opts
-  const shownLabel = locale === 'en' ? block.label.toUpperCase() : block.label
-  const label = ellipsize(measure, shownLabel, labelFont(locale, labelSize), contentWidth)
+  const hasLabel = block.label.trim().length > 0
+  const shownLabel = hasLabel ? (locale === 'en' ? block.label.toUpperCase() : block.label) : ''
+  const label = hasLabel ? ellipsize(measure, shownLabel, labelFont(locale, labelSize), contentWidth) : ''
 
   const basmalaSize = Math.max(18, Math.round(arabicSize * 0.78))
   const basmalaLines = block.basmala
@@ -217,8 +225,10 @@ function planBlock(measure: Measurer, block: ResolvedBlock, opts: PlanOpts): Blo
   )
 
   let cursor = 0
-  const labelBaseline = cursor + labelSize
-  cursor += labelSize * 1.35 + 22
+  const labelBaseline = hasLabel ? cursor + labelSize : 0
+  if (hasLabel) {
+    cursor += labelSize * 1.35 + 22
+  }
 
   const basmalaBaselines: number[] = []
   if (basmalaLines.length > 0) {
@@ -234,13 +244,15 @@ function planBlock(measure: Measurer, block: ResolvedBlock, opts: PlanOpts): Blo
     arabicBaselines.push(cursor + arabicSize + i * arabicSize * lineHeight)
   }
   cursor +=
-    arabicSize * lineHeight * (arabicLines.length - 1) + arabicSize * 1.35 + 18
+    arabicSize * lineHeight * (arabicLines.length - 1) + arabicSize * 1.35 + (citation.lines.length > 0 ? 18 : 0)
 
   const citationBaselines: number[] = []
-  for (let i = 0; i < citation.lines.length; i++) {
-    citationBaselines.push(cursor + citation.size + i * citation.size * 1.5)
+  if (citation.lines.length > 0) {
+    for (let i = 0; i < citation.lines.length; i++) {
+      citationBaselines.push(cursor + citation.size + i * citation.size * 1.5)
+    }
+    cursor += citation.size * 1.5 * (citation.lines.length - 1) + citation.size * 1.35
   }
-  cursor += citation.size * 1.5 * (citation.lines.length - 1) + citation.size * 1.35
 
   return {
     key: block.key,
@@ -269,7 +281,7 @@ function shiftPlan(plan: BlockLayout, dy: number): BlockLayout {
   return {
     ...plan,
     top: dy,
-    labelBaseline: plan.labelBaseline + dy,
+    labelBaseline: plan.label ? plan.labelBaseline + dy : 0,
     basmalaBaselines: shift(plan.basmalaBaselines),
     arabicBaselines: shift(plan.arabicBaselines),
     citationBaselines: shift(plan.citationBaselines),
@@ -284,6 +296,10 @@ export function layoutCard(
     template: Template
     /** Overrides the template's own layout variant when set. */
     layout?: LayoutVariant | null
+    /** Relative text size adjustment (`md` by default). */
+    fontScale?: FontScale
+    /** Font family override (`template` follows the template). */
+    fontOverride?: FontOverride
     /** Horizontal space reserved at the foot of the card (the verify QR). */
     footerReserve?: number
     locale: Locale
@@ -293,9 +309,18 @@ export function layoutCard(
   const frame = FRAMES[opts.frame]
   const { template } = opts
   const variant: LayoutVariant = opts.layout ?? template.layout
+  const scaleFactor = FONT_SCALE_FACTOR[opts.fontScale ?? 'md']
+  const bodyFamily =
+    opts.fontOverride && opts.fontOverride !== 'template'
+      ? opts.fontOverride
+      : template.fonts.body
+  const displayFamily =
+    opts.fontOverride && opts.fontOverride !== 'template'
+      ? opts.fontOverride
+      : template.fonts.display
   const dividerH = opts.frame === 'story' ? 84 : 66
   const labelSize = template.labelSize
-  const startArabic = frame.startArabic
+  const startArabic = Math.round(frame.startArabic * scaleFactor)
   const minArabic = template.minArabic[opts.frame] ?? frame.minArabic
   const contentWidth = frame.w - frame.side * 2
   const contentLeft = (frame.w - contentWidth) / 2
@@ -321,8 +346,8 @@ export function layoutCard(
           citationSize: Math.max(17, Math.round(frame.citationSize * Math.max(scale, 0.78))),
           contentWidth,
           lineHeight: template.lineHeight,
-          bodyFamily: template.fonts.body,
-          displayFamily: template.fonts.display,
+          bodyFamily,
+          displayFamily,
         })
       })
       const total =
@@ -340,9 +365,6 @@ export function layoutCard(
     dividerH * Math.max(0, plans.length - 1)
   let cursor = areaTop + Math.max(0, (areaHeight - total) / 2)
   const dividers: number[] = []
-  // Legibility is judged against a *comfort* floor, one fifth above the hard
-  // minimum: a card that only fits at the absolute minimum is flagged so the
-  // UI can suggest a calmer template instead of shipping tiny text.
   const comfortFloor = Math.round(minArabic * 1.2)
   const placed = plans.map((plan, index) => {
     const shifted = shiftPlan(plan, cursor)
@@ -356,8 +378,6 @@ export function layoutCard(
   })
   const legible = placed.every((plan) => plan.legible)
 
-  // When a QR is present the footer is centred in the space left of it, so the
-  // provenance is never covered by the code.
   const reserve = Math.min(opts.footerReserve ?? 0, contentWidth - 160)
   const footerLeft = contentLeft + reserve
   const footerWidth = Math.max(120, contentWidth - reserve)

@@ -21,6 +21,9 @@ export function sameBlock(a: CardBlock, b: CardBlock): boolean {
     return a.surah === b.surah && a.ayahStart === b.ayahStart && a.ayahEnd === b.ayahEnd
   }
   if (a.kind === 'dua' && b.kind === 'dua') return a.duaId === b.duaId
+  if (a.kind === 'custom' && b.kind === 'custom') {
+    return a.text.trim() === b.text.trim() && a.attribution.trim() === b.attribution.trim()
+  }
   if (a.kind === 'quote' && b.kind === 'quote') {
     if ('quoteId' in a && 'quoteId' in b) return a.quoteId === b.quoteId
     if ('manual' in a && 'manual' in b) {
@@ -50,6 +53,14 @@ export function removeBlock(blocks: CardBlock[], id: string): CardBlock[] {
   return blocks.filter((block) => block.id !== id)
 }
 
+export function updateBlock(blocks: CardBlock[], next: CardBlock): CardBlock[] {
+  const index = blocks.findIndex((block) => block.id === next.id)
+  if (index === -1) return blocks
+  const copy = [...blocks]
+  copy[index] = next
+  return copy
+}
+
 export function moveBlock(blocks: CardBlock[], id: string, delta: -1 | 1): CardBlock[] {
   const index = blocks.findIndex((block) => block.id === id)
   if (index === -1) return blocks
@@ -68,6 +79,7 @@ export function blockSummary(block: CardBlock): string {
     }`
   }
   if (block.kind === 'dua') return block.duaId
+  if (block.kind === 'custom') return block.attribution.trim() || block.text.trim().slice(0, 32)
   return 'quoteId' in block ? block.quoteId : block.manual.author
 }
 
@@ -91,7 +103,7 @@ export function historyFrom(doc: CardDoc): HistoryState {
 function commit(state: HistoryState, next: CardDoc): HistoryState {
   if (next === state.present) return state
   if (
-    next.blocks.length === state.present.blocks.length &&
+    next.blocks === state.present.blocks &&
     next.style === state.present.style
   ) {
     return state
@@ -111,6 +123,11 @@ export function reducer(state: HistoryState, action: Action): HistoryState {
       return commit(state, {
         ...state.present,
         blocks: removeBlock(state.present.blocks, action.id),
+      })
+    case 'update':
+      return commit(state, {
+        ...state.present,
+        blocks: updateBlock(state.present.blocks, action.block),
       })
     case 'move':
       return commit(state, {
@@ -140,6 +157,7 @@ export function reducer(state: HistoryState, action: Action): HistoryState {
 export type Action =
   | { type: 'add'; block: CardBlock }
   | { type: 'remove'; id: string }
+  | { type: 'update'; block: CardBlock }
   | { type: 'move'; id: string; delta: -1 | 1 }
   | { type: 'style'; style: CardStyle }
   | { type: 'undo' }
@@ -166,5 +184,15 @@ export function manualQuoteBlock(quote: ManualQuote, id: string): CardBlock {
       work: quote.work.trim(),
       locator: quote.locator.trim(),
     },
+  }
+}
+
+/** Custom free-text block factory (only text is required). */
+export function customTextBlock(text: string, attribution: string, id: string): CardBlock {
+  return {
+    id,
+    kind: 'custom',
+    text: text.trim(),
+    attribution: attribution.trim(),
   }
 }

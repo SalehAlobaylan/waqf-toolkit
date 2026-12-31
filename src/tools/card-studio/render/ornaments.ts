@@ -56,8 +56,87 @@ export function drawArch(ctx: Ctx, cx: number, top: number, w: number, h: number
   ctx.restore()
 }
 
-/** Double frame around the whole card. */
-export function drawFrame(ctx: Ctx, w: number, h: number, inset: number, outer: string, inner: string) {
+export type FrameStyleId = 'double' | 'none' | 'hairline' | 'card' | 'corners'
+
+function roundedRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.lineTo(x + w - r, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+  ctx.lineTo(x + w, y + h - r)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+  ctx.lineTo(x + r, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r)
+  ctx.lineTo(x, y + r)
+  ctx.quadraticCurveTo(x, y, x + r, y)
+  ctx.closePath()
+}
+
+/** Frame renderer supporting classic double border, frameless, hairline, floating card, and open corners. */
+export function drawFrame(
+  ctx: Ctx,
+  w: number,
+  h: number,
+  inset: number,
+  outer: string,
+  inner: string,
+  frameStyle: FrameStyleId = 'double',
+  cardBg?: string,
+) {
+  if (frameStyle === 'none') return
+
+  if (frameStyle === 'hairline') {
+    style(ctx, outer, 1.5, 0.35)
+    ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2)
+    ctx.restore()
+    return
+  }
+
+  if (frameStyle === 'card') {
+    const pad = inset - 6
+    const rw = w - pad * 2
+    const rh = h - pad * 2
+    ctx.save()
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.14)'
+    ctx.shadowBlur = 42
+    ctx.shadowOffsetY = 14
+    ctx.fillStyle = cardBg ?? 'rgba(255, 255, 255, 0.85)'
+    roundedRect(ctx, pad, pad, rw, rh, 34)
+    ctx.fill()
+    ctx.restore()
+    style(ctx, outer, 1.5, 0.24)
+    roundedRect(ctx, pad, pad, rw, rh, 34)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
+  if (frameStyle === 'corners') {
+    const pad = inset
+    const arm = 58
+    style(ctx, outer, 2.5, 0.65)
+    ctx.beginPath()
+    // Top-left
+    ctx.moveTo(pad, pad + arm)
+    ctx.lineTo(pad, pad)
+    ctx.lineTo(pad + arm, pad)
+    // Top-right
+    ctx.moveTo(w - pad - arm, pad)
+    ctx.lineTo(w - pad, pad)
+    ctx.lineTo(w - pad, pad + arm)
+    // Bottom-right
+    ctx.moveTo(w - pad, h - pad - arm)
+    ctx.lineTo(w - pad, h - pad)
+    ctx.lineTo(w - pad - arm, h - pad)
+    // Bottom-left
+    ctx.moveTo(pad + arm, h - pad)
+    ctx.lineTo(pad, h - pad)
+    ctx.lineTo(pad, h - pad - arm)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
   style(ctx, outer, 5, 1)
   ctx.strokeRect(inset - 10, inset - 10, w - (inset - 10) * 2, h - (inset - 10) * 2)
   ctx.restore()
@@ -83,6 +162,18 @@ export function drawTopOrnament(ctx: Ctx, w: number, y: number, color: string) {
   ctx.lineTo(cx - 13, y)
   ctx.closePath()
   ctx.fill()
+  ctx.restore()
+}
+
+/** Minimalist short editorial accent bar above the text. */
+export function drawAccentBar(ctx: Ctx, w: number, y: number, color: string) {
+  style(ctx, color, 4, 0.85)
+  const cx = w / 2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(cx - 44, y)
+  ctx.lineTo(cx + 44, y)
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -117,7 +208,7 @@ export function drawStarRow(ctx: Ctx, w: number, y: number, size: number, color:
   }
 }
 
-export type OrnamentSetId = 'minimal' | 'flourish' | 'mihrab' | 'border'
+export type OrnamentSetId = 'none' | 'accent-bar' | 'minimal' | 'flourish' | 'mihrab' | 'border'
 
 /** Ornament set dispatch for the top ornament + optional header motif. */
 export function drawOrnamentSet(
@@ -130,6 +221,11 @@ export function drawOrnamentSet(
   color: string,
 ) {
   switch (set) {
+    case 'none':
+      break
+    case 'accent-bar':
+      drawAccentBar(ctx, w, y, color)
+      break
     case 'minimal':
       drawTopOrnament(ctx, w, y, color)
       break

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '@/i18n'
 import { useSearch } from '@tanstack/react-router'
-import { Button, Workspace } from '@/components/ui'
+import { Button, Workspace, inputClasses } from '@/components/ui'
 import { TextPicker } from './picker'
 import { ToolAppBar } from '@/components/tool-app'
 import { TOOL_LAYOUTS } from '@/lib/panes'
@@ -18,7 +18,12 @@ import {
   type Action,
   type CardDoc,
 } from './engine/blocks'
-import { TEMPLATES, type FrameId } from './engine/templates'
+import {
+  TEMPLATES,
+  VISIBLE_TEMPLATES,
+  type FrameId,
+  type TemplateFamily,
+} from './engine/templates'
 import {
   buildCardFooter,
   resolveBlocks,
@@ -26,7 +31,6 @@ import {
 } from './engine/resolve'
 import {
   PROJECT_FILE_EXT,
-  buildJsonExport,
   buildProjectFile,
   buildTextExport,
   decodeDeepLink,
@@ -44,15 +48,25 @@ import {
   renderFilename,
   renderPreview,
   renderThumbnail,
+  disposeMirror,
 } from './render/canvas'
 import { createZip } from './render/zip'
-import { disposeMirror } from './render/canvas'
 import { sanitizeBlocks, useCardStudioProject } from './storage'
 import { printModel, printStyles, type PrintPaper } from './print'
-import { MAX_BLOCKS, type CardBlock, type Digits, type ImageFormat, type ImageResolution, type ResolvedBlock } from './types'
+import {
+  MAX_BLOCKS,
+  type CardBlock,
+  type Digits,
+  type FontOverride,
+  type FontScale,
+  type ImageFormat,
+  type ImageResolution,
+  type ResolvedBlock,
+} from './types'
 
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+
 let blockSequence = 0
 function newBlockId(kind: string): string {
   blockSequence += 1
@@ -66,6 +80,7 @@ type StatusKey =
   | 'invalidQuote'
   | 'ayahInvalid'
   | 'copied'
+  | 'imageCopied'
   | 'copyFailed'
   | 'projectImported'
   | 'projectBad'
@@ -79,24 +94,38 @@ function Segmented<T extends string>({
 }: {
   label: string
   value: T
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; hint?: string }[]
   onChange: (value: T) => void
 }) {
   return (
     <div>
       <span className="block text-[11px] font-semibold text-muted">{label}</span>
-      <div className="mt-1 flex flex-wrap items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={label}>
+      <div
+        className="mt-1 flex flex-wrap items-center gap-1 rounded-full border border-line/80 p-1"
+        role="group"
+        aria-label={label}
+      >
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
-            className={`rounded-full px-3 py-1 text-xs font-bold ${FOCUS_RING} ${
+            className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors ${FOCUS_RING} ${
               value === option.value ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
             }`}
           >
             {option.label}
+            {option.hint && (
+              <span
+                dir="ltr"
+                className={`ms-1 font-mono-ui text-[10px] font-normal ${
+                  value === option.value ? 'text-paper/80' : 'text-muted'
+                }`}
+              >
+                {option.hint}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -109,14 +138,25 @@ export default function CardStudioTry() {
   const c = t.cardStudio
   const { b: shareParam } = useSearch({ from: '/$locale/tools/$slug' })
   const project = useCardStudioProject({ skipStoredProject: Boolean(shareParam) })
-  const { state: history, dispatch, style, setStyle, blocks, autosave, setAutosave, clearProject } = project
+  const {
+    state: history,
+    dispatch,
+    style,
+    setStyle,
+    blocks,
+    autosave,
+    setAutosave,
+    clearProject,
+    hydrated,
+  } = project
 
   const send = useCallback((action: Action) => dispatch(action), [dispatch])
 
-  // 20 template thumbnails are ~1200px tall in a rail, so the picker starts
-  // closed; the summary names the current template so nothing is hidden.
-  const [templatesOpen, setTemplatesOpen] = useState(false)
-  const [provenanceOpen, setProvenanceOpen] = useState(false)
+  const [tplFamily, setTplFamily] = useState<'all' | TemplateFamily>('all')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
+  const [editAttr, setEditAttr] = useState('')
+
   const [quran, setQuran] = useState<Record<number, SurahText>>({})
   const [quranErrors, setQuranErrors] = useState<Record<number, boolean>>({})
   const loadingSurahs = useRef<Set<number>>(new Set())
@@ -126,11 +166,7 @@ export default function CardStudioTry() {
   const [previewBusy, setPreviewBusy] = useState(false)
   const [previewError, setPreviewError] = useState<'overflow' | 'failed' | null>(null)
   const [illegible, setIllegible] = useState(false)
-  /** Keys of blocks the engine could only fit at the type-size floor. */
   const [tightBlocks, setTightBlocks] = useState<string[]>([])
-  // A 1080x1920 story card is unjudgeable in a 440px rail, so the canvas can
-  // be opened in the top layer at full size. Native <dialog> for the same
-  // reason Adhkar's export preview uses one: focus handling for free.
   const [previewOpen, setPreviewOpen] = useState(false)
   const expandRef = useRef<HTMLDialogElement>(null)
 
@@ -140,8 +176,11 @@ export default function CardStudioTry() {
     if (previewOpen && !dialog.open) dialog.showModal()
     if (!previewOpen && dialog.open) dialog.close()
   }, [previewOpen])
+
   const [downloading, setDownloading] = useState(false)
-  const [includeQr, setIncludeQr] = useState(true)
+  const [sharing, setSharing] = useState(false)
+  const [copyingImage, setCopyingImage] = useState(false)
+  const [includeQr, setIncludeQr] = useState(false)
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
   const [batchBusy, setBatchBusy] = useState(false)
   const [printPaper, setPrintPaper] = useState<PrintPaper>('a5')
@@ -154,6 +193,30 @@ export default function CardStudioTry() {
   const fileRef = useRef<HTMLInputElement | null>(null)
 
   const num = (value: number) => formatNumber(value, style.digits, locale)
+  const canShareFiles =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function'
+  const canCopyImage =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.write === 'function' &&
+    typeof ClipboardItem !== 'undefined'
+
+  // ---- Instant starter card on first open (zero blank-canvas friction) ----
+  const starterSeeded = useRef(false)
+  useEffect(() => {
+    if (!hydrated || starterSeeded.current || shareParam) return
+    starterSeeded.current = true
+    if (blocks.length === 0) {
+      dispatch({
+        type: 'replace',
+        doc: {
+          blocks: [{ id: 'starter-1', kind: 'dua', duaId: 'huda-tuqa-afaf' }],
+          style: { ...style, template: style.template === 'parchment-classic' ? 'editorial-ivory' : style.template },
+        },
+      })
+    }
+  }, [hydrated, shareParam, blocks.length, dispatch, style])
 
   // ---- Quran loading ----
   const neededSurahs = useMemo(() => {
@@ -162,17 +225,17 @@ export default function CardStudioTry() {
     return [...ids]
   }, [blocks])
 
-  // The cache lives here because the canvas needs it to resolve blocks, and
-  // the picker calls `ensureSurah` to warm a surah it is about to list. In
-  // flight requests are tracked so fast surah switching cannot double-fetch.
-  const ensureSurah = useCallback((id: number) => {
-    if (quran[id] || loadingSurahs.current.has(id)) return
-    loadingSurahs.current.add(id)
-    loadSurah(id)
-      .then((text) => setQuran((prev) => (prev[id] ? prev : { ...prev, [id]: text })))
-      .catch(() => setQuranErrors((prev) => ({ ...prev, [id]: true })))
-      .finally(() => loadingSurahs.current.delete(id))
-  }, [quran])
+  const ensureSurah = useCallback(
+    (id: number) => {
+      if (quran[id] || loadingSurahs.current.has(id)) return
+      loadingSurahs.current.add(id)
+      loadSurah(id)
+        .then((text) => setQuran((prev) => (prev[id] ? prev : { ...prev, [id]: text })))
+        .catch(() => setQuranErrors((prev) => ({ ...prev, [id]: true })))
+        .finally(() => loadingSurahs.current.delete(id))
+    },
+    [quran],
+  )
 
   useEffect(() => {
     for (const id of neededSurahs) ensureSurah(id)
@@ -182,7 +245,21 @@ export default function CardStudioTry() {
     () => resolveBlocks(blocks, { locale, digits: style.digits, quran }),
     [blocks, locale, style.digits, quran],
   )
-  const footer = useMemo(() => (resolved ? buildCardFooter(resolved, locale) : ''), [resolved, locale])
+
+  const sourceFooter = useMemo(
+    () => (resolved ? buildCardFooter(resolved, locale) : ''),
+    [resolved, locale],
+  )
+
+  const showFooter = style.showFooter ?? true
+  const signature = (style.signature ?? '').trim()
+  const renderedFooter = useMemo(() => {
+    const parts: string[] = []
+    if (signature) parts.push(signature)
+    if (showFooter && sourceFooter) parts.push(sourceFooter)
+    return parts.join(' · ')
+  }, [signature, showFooter, sourceFooter])
+
   const doc: CardDoc = useMemo(() => ({ blocks, style }), [blocks, style])
   const linkPayload = useMemo(() => verifyPayload(doc), [doc])
   const qrPayload = useMemo(
@@ -209,8 +286,10 @@ export default function CardStudioTry() {
         templateId: style.template,
         frame: style.frame,
         layout: style.layout,
+        fontScale: style.fontScale,
+        fontOverride: style.fontOverride,
         locale,
-        footer,
+        footer: renderedFooter,
         qrPayload,
       })
         .then(({ blob, layout }) => {
@@ -227,7 +306,9 @@ export default function CardStudioTry() {
         })
         .catch((error: unknown) => {
           if (cancelled) return
-          setPreviewError(error instanceof Error && error.message === 'layout-overflow' ? 'overflow' : 'failed')
+          setPreviewError(
+            error instanceof Error && error.message === 'layout-overflow' ? 'overflow' : 'failed',
+          )
         })
         .finally(() => {
           if (!cancelled) setPreviewBusy(false)
@@ -237,7 +318,17 @@ export default function CardStudioTry() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [resolved, style.template, style.frame, style.layout, locale, footer, qrPayload])
+  }, [
+    resolved,
+    style.template,
+    style.frame,
+    style.layout,
+    style.fontScale,
+    style.fontOverride,
+    locale,
+    renderedFooter,
+    qrPayload,
+  ])
 
   useEffect(() => {
     previewUrlRef.current = preview?.url ?? null
@@ -247,7 +338,6 @@ export default function CardStudioTry() {
     printImageRef.current = printImage
   }, [printImage])
 
-  // The print portal only exists in the browser.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only portal guard
     setMounted(true)
@@ -265,7 +355,7 @@ export default function CardStudioTry() {
   function flash(next: StatusKey) {
     setStatus(next)
     if (statusTimer.current) window.clearTimeout(statusTimer.current)
-    statusTimer.current = window.setTimeout(() => setStatus(null), 2000)
+    statusTimer.current = window.setTimeout(() => setStatus(null), 2200)
   }
 
   function offer(block: CardBlock) {
@@ -278,8 +368,6 @@ export default function CardStudioTry() {
   }
 
   // ---- deep-link bootstrap (once) ----
-  // `?b=` is validated by the tool route, so it survives client-side
-  // navigation instead of only being readable on a cold load.
   const bootstrapped = useRef(false)
   useEffect(() => {
     if (bootstrapped.current || typeof window === 'undefined') return
@@ -288,10 +376,11 @@ export default function CardStudioTry() {
     if (!param) return
     const link = decodeDeepLink(param)
     if (!link) return
-    // A link is untrusted input: run the same sanitizer as stored projects so a
-    // crafted `?b=ayah:999:1:5000` drops the bad block instead of failing the card.
-    const hydrated = sanitizeBlocks(link.blocks).map((block, index) => ({ ...block, id: `link-${index}` }))
-    if (hydrated.length === 0) return
+    const hydratedBlocks = sanitizeBlocks(link.blocks).map((block, index) => ({
+      ...block,
+      id: `link-${index}`,
+    }))
+    if (hydratedBlocks.length === 0) return
     const styleOverride: CardDoc['style'] = {
       ...style,
       template: link.template,
@@ -299,60 +388,61 @@ export default function CardStudioTry() {
       frame: link.frame,
       digits: link.digits,
     }
-    dispatch({ type: 'replace', doc: { blocks: hydrated, style: styleOverride } })
+    dispatch({ type: 'replace', doc: { blocks: hydratedBlocks, style: styleOverride } })
   }, [style, dispatch, shareParam])
 
   // ---- template thumbnails (rendered once per locale in small non-blocking chunks) ----
   useEffect(() => {
-    if (!templatesOpen || typeof document === 'undefined') return
+    if (typeof document === 'undefined') return
     let cancelled = false
+    const starterDua = HISN_DUAS.find((d) => d.id === 'huda-tuqa-afaf') ?? HISN_DUAS[0]
     const sample: ResolvedBlock = {
       key: `sample-${locale}`,
       label: c.labelDua,
-      arabic: HISN_DUAS[0]?.arabic ?? '',
+      arabic: starterDua?.arabic ?? '',
       basmala: null,
-      citation: HISN_DUAS[0]
-        ? `${locale === 'ar' ? HISN_DUAS[0].titleAr : HISN_DUAS[0].titleEn} — ${HISN_DUAS[0].source}`
+      citation: starterDua
+        ? `${locale === 'ar' ? starterDua.titleAr : starterDua.titleEn} — ${starterDua.source}`
         : '',
       unverified: false,
       provenance: { kind: 'dua', id: 'sample', source: '', hisnRef: '' },
     }
-    const sampleFooter = buildCardFooter([sample], locale)
     ;(async () => {
       const CHUNK = 4
-      for (let i = 0; i < TEMPLATES.length; i += CHUNK) {
+      for (let i = 0; i < VISIBLE_TEMPLATES.length; i += CHUNK) {
         if (cancelled) return
         const batch: Record<string, string> = {}
-        const slice = TEMPLATES.slice(i, i + CHUNK)
+        const slice = VISIBLE_TEMPLATES.slice(i, i + CHUNK)
         for (const template of slice) {
           if (cancelled) return
-          const dataUrl = await renderThumbnail(template, sample, sampleFooter, locale)
+          const dataUrl = await renderThumbnail(template, sample, '', locale)
           if (dataUrl) batch[template.id] = dataUrl
         }
         if (cancelled) return
         setThumbnails((prev) => ({ ...prev, ...batch }))
-        // Yield a frame between chunks so scrolling/tapping stays responsive.
         await new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined)))
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [templatesOpen, locale, c.labelDua])
+  }, [locale, c.labelDua])
 
   // ---- exports ----
-  async function renderCurrent() {
+  async function renderCurrent(formatOverride?: ImageFormat) {
     if (!resolved || resolved.length === 0) throw new Error('layout-overflow')
     return renderCard({
       blocks: resolved,
       templateId: style.template,
       frame: style.frame,
       layout: style.layout,
+      fontScale: style.fontScale,
+      fontOverride: style.fontOverride,
       locale,
-      footer,
-      format: style.format,
+      footer: renderedFooter,
+      format: formatOverride ?? style.format,
       scale: style.resolution === 'full' ? 2 : 1,
-      metadata: { Description: footer, Software: 'Card Studio v2' },
+      metadata: { Description: sourceFooter || renderedFooter, Software: 'Card Studio v2' },
       qrPayload,
     })
   }
@@ -363,9 +453,50 @@ export default function CardStudioTry() {
       const { blob, actualFormat } = await renderCurrent()
       downloadBlob(blob, renderFilename(style.template, style.frame, FORMAT_EXT[actualFormat]))
     } catch (error) {
-      setPreviewError(error instanceof Error && error.message === 'layout-overflow' ? 'overflow' : 'failed')
+      setPreviewError(
+        error instanceof Error && error.message === 'layout-overflow' ? 'overflow' : 'failed',
+      )
     } finally {
       setDownloading(false)
+    }
+  }
+
+  async function shareCardImage() {
+    setSharing(true)
+    try {
+      const { blob, actualFormat } = await renderCurrent('png')
+      const filename = renderFilename(style.template, style.frame, FORMAT_EXT[actualFormat])
+      const file = new File([blob], filename, { type: blob.type || 'image/png' })
+      if (canShareFiles && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: t.site.name,
+        })
+      } else {
+        downloadBlob(blob, filename)
+      }
+    } catch (error) {
+      // Ignore user-cancelled share sheets
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setPreviewError(
+        error instanceof Error && error.message === 'layout-overflow' ? 'overflow' : 'failed',
+      )
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  async function copyCardImage() {
+    if (!canCopyImage) return
+    setCopyingImage(true)
+    try {
+      const { blob } = await renderCurrent('png')
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      flash('imageCopied')
+    } catch {
+      flash('copyFailed')
+    } finally {
+      setCopyingImage(false)
     }
   }
 
@@ -385,26 +516,53 @@ export default function CardStudioTry() {
       const entries: { name: string; data: Uint8Array }[] = []
       const scale: 1 | 2 = style.resolution === 'full' ? 2 : 1
       for (const block of resolved) {
-        // Build a single-block project reference and per-block footer for this card.
-        const spec: CardBlock = (block.provenance.kind === 'ayah'
-          ? { id: 'b', kind: 'ayah', surah: block.provenance.surah, ayahStart: block.provenance.ayahStart, ayahEnd: block.provenance.ayahEnd }
-          : block.provenance.kind === 'dua'
-            ? { id: 'b', kind: 'dua', duaId: block.provenance.id }
-            : block.provenance.id
-              ? { id: 'b', kind: 'quote', quoteId: block.provenance.id }
-              : { id: 'b', kind: 'quote', manual: { text: block.arabic, author: block.provenance.author, work: block.provenance.work, locator: block.provenance.locator } })
+        const spec: CardBlock =
+          block.provenance.kind === 'ayah'
+            ? {
+                id: 'b',
+                kind: 'ayah',
+                surah: block.provenance.surah,
+                ayahStart: block.provenance.ayahStart,
+                ayahEnd: block.provenance.ayahEnd,
+              }
+            : block.provenance.kind === 'dua'
+              ? { id: 'b', kind: 'dua', duaId: block.provenance.id }
+              : block.provenance.kind === 'custom'
+                ? {
+                    id: 'b',
+                    kind: 'custom',
+                    text: block.arabic,
+                    attribution: block.provenance.attribution,
+                  }
+                : block.provenance.id
+                  ? { id: 'b', kind: 'quote', quoteId: block.provenance.id }
+                  : {
+                      id: 'b',
+                      kind: 'quote',
+                      manual: {
+                        text: block.arabic,
+                        author: block.provenance.author,
+                        work: block.provenance.work,
+                        locator: block.provenance.locator,
+                      },
+                    }
         const singleDoc: CardDoc = { blocks: [spec], style }
-        const blockFooter = buildCardFooter([block], locale)
+        const blockSourceFooter = buildCardFooter([block], locale)
+        const blockFooter = [signature, showFooter ? blockSourceFooter : '']
+          .filter(Boolean)
+          .join(' · ')
         const single = await renderCard({
           blocks: [block],
           templateId: style.template,
           frame: style.frame,
           layout: style.layout,
+          fontScale: style.fontScale,
+          fontOverride: style.fontOverride,
           locale,
           footer: blockFooter,
           format: style.format,
           scale,
-          metadata: { Description: blockFooter, Software: 'Card Studio v2' },
+          metadata: { Description: blockSourceFooter || blockFooter, Software: 'Card Studio v2' },
           qrPayload: includeQr
             ? fitQrPayload(shareUrl(locale, singleDoc), encodeDeepLink(singleDoc))
             : null,
@@ -434,11 +592,13 @@ export default function CardStudioTry() {
         templateId: style.template,
         frame: style.frame,
         layout: style.layout,
+        fontScale: style.fontScale,
+        fontOverride: style.fontOverride,
         locale,
-        footer,
+        footer: renderedFooter,
         format: 'png',
         scale: 2,
-        metadata: { Description: footer, Software: 'Card Studio v2' },
+        metadata: { Description: sourceFooter || renderedFooter, Software: 'Card Studio v2' },
         qrPayload: null,
       })
       setPrintImage((prev) => {
@@ -457,7 +617,6 @@ export default function CardStudioTry() {
       window.addEventListener('afterprint', cleanup, { once: true })
       window.setTimeout(() => {
         window.print()
-        // Safety net if a browser never dispatches `afterprint`.
         window.setTimeout(cleanup, 60_000)
       }, 80)
     } catch {
@@ -494,6 +653,7 @@ export default function CardStudioTry() {
         invalidQuote: c.quoteInvalid,
         ayahInvalid: c.ayahRangeInvalid,
         copied: c.copied,
+        imageCopied: c.imageCopied,
         copyFailed: c.copyFailed,
         projectImported: c.projectImported,
         projectBad: c.projectBad,
@@ -501,15 +661,27 @@ export default function CardStudioTry() {
       }[status]
     : null
 
-
-
   const kindLabels: Record<CardBlock['kind'], string> = {
     ayah: c.tabAyah,
     dua: c.tabDua,
+    custom: c.tabCustom,
     quote: c.tabQuote,
   }
 
-  const usedDatasets = resolved ? usedDatasetIds(resolved).map((id) => getDataset(id)).filter(Boolean) : []
+  const usedDatasets = resolved
+    ? usedDatasetIds(resolved)
+        .map((id) => getDataset(id))
+        .filter(Boolean)
+    : []
+
+  const filteredTemplates = useMemo(
+    () =>
+      tplFamily === 'all'
+        ? VISIBLE_TEMPLATES
+        : VISIBLE_TEMPLATES.filter((tpl) => tpl.family === tplFamily),
+    [tplFamily],
+  )
+
   const currentTemplate = TEMPLATES.find((tpl) => tpl.id === style.template)
 
   function blockBody(block: CardBlock): string {
@@ -521,6 +693,7 @@ export default function CardStudioTry() {
       return text.ayat.slice(start - 1, end).join(' ')
     }
     if (block.kind === 'dua') return HISN_DUAS.find((d) => d.id === block.duaId)?.arabic ?? ''
+    if (block.kind === 'custom') return block.text
     if ('quoteId' in block) return CURATED_QUOTES.find((q) => q.id === block.quoteId)?.arabic ?? ''
     return block.manual.text
   }
@@ -533,6 +706,9 @@ export default function CardStudioTry() {
     if (block.kind === 'dua') {
       const dua = HISN_DUAS.find((d) => d.id === block.duaId)
       return dua ? (locale === 'ar' ? dua.titleAr : dua.titleEn) : ''
+    }
+    if (block.kind === 'custom') {
+      return block.attribution.trim() || c.tabCustom
     }
     if ('quoteId' in block) {
       const q = CURATED_QUOTES.find((x) => x.id === block.quoteId)
@@ -549,446 +725,725 @@ export default function CardStudioTry() {
         : c.reviewCandidate
 
   const layout = TOOL_LAYOUTS['card-studio']
+  const canExport = Boolean(resolved && resolved.length > 0 && previewError === null)
 
   return (
     <>
-    <Workspace
-      layout={layout}
-      bleed={layout.bleed}
-      bar={
-        <ToolAppBar>
+      <Workspace
+        layout={layout}
+        bleed={layout.bleed}
+        bar={
+          <ToolAppBar>
             <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => send({ type: 'undo' })}
-              disabled={!canUndo(history)}
-              className="px-3 py-1.5 text-xs"
-              aria-label={c.undo}
-            >
-              ↶ {c.undo}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => send({ type: 'redo' })}
-              disabled={!canRedo(history)}
-              className="px-3 py-1.5 text-xs"
-              aria-label={c.redo}
-            >
-              ↷ {c.redo}
-            </Button>
-            <Button variant="outline" onClick={saveProject} className="px-3 py-1.5 text-xs">
-              {c.projectSave}
-            </Button>
-            <Button variant="outline" onClick={() => fileRef.current?.click()} className="px-3 py-1.5 text-xs">
-              {c.projectOpen}
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (file) void openProject(file)
-                event.target.value = ''
-              }}
-            />
-            </div>
-          <span className="ms-auto flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <input id="card-studio-autosave" type="checkbox" checked={autosave} onChange={(e) => setAutosave(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
-            <div>
-              <label htmlFor="card-studio-autosave" className="cursor-pointer text-xs font-semibold text-ink">
-                {c.saveOnDevice}
-              </label>
-            </div>
-          </div>
-          <Button variant="ghost" onClick={clearProject} disabled={blocks.length === 0} className="px-3 py-1.5 text-xs">
-            {c.clearDraft}
-          </Button>
-          </span>
-        </ToolAppBar>
-      }
-    >
-      {/* Panel — in reading order: add content, see what you added, then
-          change how it looks. Templates are last because they are a
-          refinement you reach for once the words are right. */}
-      <Workspace.Pane id="panel" className="space-y-5">
-
-        <section aria-labelledby="card-studio-blocks">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="card-studio-blocks" className="text-sm font-semibold text-ink">
-              {c.blocksTitle}
-            </h2>
-            <span dir="ltr" className="font-mono-ui text-xs text-muted">
-              {num(blocks.length)}/{num(MAX_BLOCKS)}
-            </span>
-          </div>
-          <p className="mt-1 text-xs leading-5 text-muted">
-            {c.blocksHint.replace('{max}', num(MAX_BLOCKS))}
-          </p>
-
-          {blocks.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-line/80 px-4 py-6 text-center text-xs text-muted">
-              {c.blocksEmpty}
-            </p>
-          ) : (
-            <ol className="mt-3 flex flex-col gap-2">
-              {blocks.map((block, index) => (
-                <li key={block.id} className="flex items-start gap-3 rounded-xl border border-line/70 bg-surface/40 px-3 py-2.5">
-                  <span className="mt-0.5 shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em] text-accent rtl:tracking-normal">
-                    {kindLabels[block.kind]}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="truncate text-sm font-semibold text-ink">
-                        {blockSummary(block)}
-                      </span>
-                      {/* The engine already measured this block for the preview,
-                          so the warning is free and truthful per block rather
-                          than a guess from character count. */}
-                      {tightBlocks.includes(block.id) && (
-                        <span
-                          className="shrink-0 rounded-full bg-clay-soft px-2 py-0.5 text-[10px] font-bold text-clay-deep"
-                          title={c.tightFit}
-                        >
-                          {c.tightFit}
-                        </span>
-                      )}
-                    </p>
-                    <p dir="rtl" lang="ar" translate="no" spellCheck={false} className="mt-0.5 line-clamp-2 font-display text-sm leading-6 text-muted">
-                      {blockBody(block)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col gap-1">
-                    <div className="flex gap-1">
-                      <button type="button" onClick={() => send({ type: 'move', id: block.id, delta: -1 })} disabled={index === 0} aria-label={c.blockMoveUp} className={`flex h-7 w-7 items-center justify-center rounded-full border border-line/80 text-xs text-muted hover:text-accent disabled:opacity-35 ${FOCUS_RING}`}>
-                        ↑
-                      </button>
-                      <button type="button" onClick={() => send({ type: 'move', id: block.id, delta: 1 })} disabled={index === blocks.length - 1} aria-label={c.blockMoveDown} className={`flex h-7 w-7 items-center justify-center rounded-full border border-line/80 text-xs text-muted hover:text-accent disabled:opacity-35 ${FOCUS_RING}`}>
-                        ↓
-                      </button>
-                    </div>
-                    <button type="button" onClick={() => send({ type: 'remove', id: block.id })} aria-label={c.blockRemove} className={`flex h-7 w-7 items-center justify-center rounded-full border border-line/80 text-xs text-muted hover:text-red-700 ${FOCUS_RING}`}>
-                      ✕
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-
-          {statusText && (
-            <p role="status" className="mt-2 text-xs font-semibold text-accent">
-              {statusText}
-            </p>
-          )}
-        </section>
-
-        <details
-          className="group rounded-2xl border border-line/70"
-          open={templatesOpen}
-          onToggle={(event) => setTemplatesOpen(event.currentTarget.open)}
-          data-testid="details-template"
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            <span className="min-w-0 truncate">
-              {c.designTitle}
-              <span className="ms-2 text-xs font-normal text-muted">
-                {currentTemplate
-                  ? locale === 'ar'
-                    ? currentTemplate.nameAr
-                    : currentTemplate.nameEn
-                  : ''}
-              </span>
-            </span>
-            <span
-              aria-hidden="true"
-              className="shrink-0 text-xs text-muted transition-transform group-open:rotate-180"
-            >
-              ▾
-            </span>
-          </summary>
-          <div className="border-t border-line/60 px-4 py-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="card-studio-design" className="text-sm font-semibold text-ink">
-              {c.designTitle}
-            </h2>
-          </div>
-          <p className="mt-1 text-xs leading-5 text-muted">{c.templateHint}</p>
-          <span className="sr-only">{c.templateLabel}</span>
-          <div className="mt-3 grid grid-cols-2 gap-2 @3xl:grid-cols-4" role="group" aria-label={c.templateLabel}>
-            {TEMPLATES.map((template) => (
-              <button
-                key={template.id}
-                type="button"
-                onClick={() => setStyle({ ...style, template: template.id })}
-                aria-pressed={style.template === template.id}
-                className={`overflow-hidden rounded-xl border text-start transition-colors ${FOCUS_RING} ${style.template === template.id ? 'border-accent ring-2 ring-accent/30' : 'border-line/70 hover:border-accent/40'}`}
+              <Button
+                variant="ghost"
+                onClick={() => send({ type: 'undo' })}
+                disabled={!canUndo(history)}
+                className="px-3 py-1.5 text-xs"
+                aria-label={c.undo}
               >
-                {thumbnails[template.id] ? (
-                  <img src={thumbnails[template.id]} alt="" aria-hidden="true" className="h-24 w-full object-cover" />
-                ) : (
-                  <span className="flex h-24 w-full items-center justify-center bg-surface/60 text-[10px] text-muted">…</span>
-                )}
-                <span className="block px-2 py-1.5 text-[11px] font-semibold text-ink">
-                  {locale === 'ar' ? template.nameAr : template.nameEn}
+                ↶ {c.undo}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => send({ type: 'redo' })}
+                disabled={!canRedo(history)}
+                className="px-3 py-1.5 text-xs"
+                aria-label={c.redo}
+              >
+                ↷ {c.redo}
+              </Button>
+            </div>
+            <span className="ms-auto flex flex-wrap items-center gap-2">
+              {statusText && (
+                <span
+                  role="status"
+                  className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent"
+                >
+                  {statusText}
                 </span>
-              </button>
-            ))}
-          </div>
-          </div>
-        </details>
-      </Workspace.Pane>
+              )}
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEditingId(null)
+                  clearProject()
+                }}
+                disabled={blocks.length === 0}
+                className="px-3 py-1.5 text-xs"
+              >
+                {c.newCard}
+              </Button>
+            </span>
+          </ToolAppBar>
+        }
+      >
+        {/* Panel — Selected blocks (with inline edit for custom text) + Quick Customize */}
+        <Workspace.Pane id="panel" className="space-y-5">
+          <section aria-labelledby="card-studio-blocks">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="card-studio-blocks" className="text-sm font-semibold text-ink">
+                {c.blocksTitle}
+              </h2>
+              <span dir="ltr" className="font-mono-ui text-xs text-muted">
+                {num(blocks.length)}/{num(MAX_BLOCKS)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              {c.blocksHint.replace('{max}', num(MAX_BLOCKS))}
+            </p>
 
-
-      {/* Inspector — frame, output, and everything that leaves the tool. */}
-      {/* Choosing the text is the work, so it gets the slack at every width. */}
-      <Workspace.Pane id="stage">
-        <TextPicker
-          blocks={blocks}
-          digits={style.digits}
-          quran={quran}
-          quranErrors={quranErrors}
-          ensureSurah={ensureSurah}
-          onOffer={offer}
-          onRemove={(id) => send({ type: 'remove', id })}
-          onStatus={flash}
-          newBlockId={newBlockId}
-        />
-      </Workspace.Pane>
-
-      <Workspace.Pane id="inspector" className="space-y-5">
-
-        <div className="space-y-5">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="card-studio-preview" className="text-sm font-semibold text-ink">
-              {c.previewTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-              data-testid="button-expand-preview"
-              aria-label={c.expandPreview}
-              className={`shrink-0 rounded-full border border-line/80 px-2.5 py-1 text-[10px] font-bold text-muted hover:border-accent/40 hover:text-accent ${FOCUS_RING}`}
-            >
-              ⤢
-            </button>
-          </div>
-          <div className="relative mt-2 flex max-h-[46vh] items-center justify-center">
-            {previewBusy && !preview && (
-              <p className="py-10 text-center text-sm text-muted" role="status">
-                {c.previewRendering}
+            {blocks.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-dashed border-line/80 px-4 py-6 text-center text-xs text-muted">
+                {c.blocksEmpty}
               </p>
-            )}
-            {previewError && (
-              <p className="rounded-xl border border-clay/50 bg-clay-soft/60 px-4 py-3 text-center text-xs leading-5 text-clay-deep" role="alert">
-                {previewError === 'overflow' ? c.previewOverflow : c.previewFailed}
-              </p>
-            )}
-            {!previewBusy && !previewError && !preview && (
-              <p className="rounded-xl border border-dashed border-line/80 px-4 py-8 text-center text-xs text-muted">
-                {c.previewEmpty}
-              </p>
-            )}
-            {!previewError && preview && (
-              <div className="relative flex max-h-full min-w-0 flex-col items-center">
-                {illegible && (
-                  <p className="mb-2 rounded-xl border border-clay/50 bg-clay-soft/60 px-3 py-2 text-[11px] leading-5 text-clay-deep" role="note">
-                    {c.previewIllegible}
-                  </p>
-                )}
-                <div className="relative flex max-h-full min-w-0 items-center justify-center">
-                  <img
-                    src={preview.url}
-                    alt={resolved?.map((b) => b.citation).join(' · ') ?? ''}
-                    className={`max-h-full w-auto max-w-full rounded-2xl border border-line/70 object-contain shadow-card transition-opacity duration-150 ${previewBusy ? 'opacity-65' : 'opacity-100'}`}
-                  />
-                  {previewBusy && (
-                    <span
-                      role="status"
-                      className="pointer-events-none absolute rounded-full border border-line/80 bg-paper/90 px-3 py-1 text-[11px] font-semibold text-ink shadow-card backdrop-blur-sm"
+            ) : (
+              <ol className="mt-3 flex flex-col gap-2">
+                {blocks.map((block, index) => {
+                  const isEditing = editingId === block.id && block.kind === 'custom'
+                  return (
+                    <li
+                      key={block.id}
+                      className="rounded-xl border border-line/70 bg-surface/40 px-3 py-2.5"
                     >
-                      {c.previewRendering}
-                    </span>
-                  )}
-                </div>
-                <p dir="ltr" className="mt-2 shrink-0 text-center font-mono-ui text-[11px] text-muted">
-                  {formatBytes(preview.size)}
-                </p>
-              </div>
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <textarea
+                            value={editText}
+                            onChange={(e) => setEditText(e.target.value)}
+                            dir="auto"
+                            rows={3}
+                            className={`${inputClasses} resize-y font-display text-sm`}
+                          />
+                          <input
+                            value={editAttr}
+                            onChange={(e) => setEditAttr(e.target.value)}
+                            placeholder={c.customAttrPlaceholder}
+                            dir="auto"
+                            className={inputClasses}
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              variant="primary"
+                              disabled={!editText.trim()}
+                              onClick={() => {
+                                if (!editText.trim()) return
+                                send({
+                                  type: 'update',
+                                  block: {
+                                    id: block.id,
+                                    kind: 'custom',
+                                    text: editText.trim(),
+                                    attribution: editAttr.trim(),
+                                  },
+                                })
+                                setEditingId(null)
+                              }}
+                              className="px-3 py-1 text-xs"
+                            >
+                              {c.blockSave}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              onClick={() => setEditingId(null)}
+                              className="px-3 py-1 text-xs"
+                            >
+                              {c.blockCancel}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start gap-3">
+                          <span className="mt-0.5 shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em] text-accent rtl:tracking-normal">
+                            {kindLabels[block.kind]}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="truncate text-sm font-semibold text-ink">
+                                {blockSummary(block)}
+                              </span>
+                              {tightBlocks.includes(block.id) && (
+                                <span
+                                  className="shrink-0 rounded-full bg-clay-soft px-2 py-0.5 text-[10px] font-bold text-clay-deep"
+                                  title={c.tightFit}
+                                >
+                                  {c.tightFit}
+                                </span>
+                              )}
+                            </p>
+                            <p
+                              dir="rtl"
+                              lang="ar"
+                              translate="no"
+                              spellCheck={false}
+                              className="mt-0.5 line-clamp-2 font-display text-sm leading-6 text-muted"
+                            >
+                              {blockBody(block)}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-col gap-1">
+                            <div className="flex gap-1">
+                              <button
+                                type="button"
+                                onClick={() => send({ type: 'move', id: block.id, delta: -1 })}
+                                disabled={index === 0}
+                                aria-label={c.blockMoveUp}
+                                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-line/80 text-xs text-muted hover:text-accent disabled:opacity-35 ${FOCUS_RING}`}
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => send({ type: 'move', id: block.id, delta: 1 })}
+                                disabled={index === blocks.length - 1}
+                                aria-label={c.blockMoveDown}
+                                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-line/80 text-xs text-muted hover:text-accent disabled:opacity-35 ${FOCUS_RING}`}
+                              >
+                                ↓
+                              </button>
+                            </div>
+                            <div className="flex gap-1">
+                              {block.kind === 'custom' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingId(block.id)
+                                    setEditText(block.text)
+                                    setEditAttr(block.attribution)
+                                  }}
+                                  aria-label={c.blockEdit}
+                                  className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-line/80 text-[11px] text-muted hover:text-accent ${FOCUS_RING}`}
+                                >
+                                  ✎
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => send({ type: 'remove', id: block.id })}
+                                aria-label={c.blockRemove}
+                                className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-line/80 text-xs text-muted hover:text-red-700 ${FOCUS_RING}`}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
             )}
+          </section>
+
+          {/* Quick Customize — lightweight high-value controls */}
+          <section
+            aria-labelledby="card-studio-customize"
+            className="space-y-3 rounded-2xl border border-line/70 bg-surface/35 p-4"
+          >
+            <h2 id="card-studio-customize" className="text-xs font-semibold text-ink">
+              {c.customizeTitle}
+            </h2>
+            <div className="flex flex-wrap gap-3">
+              <Segmented
+                label={c.fontSizeLabel}
+                value={(style.fontScale ?? 'md') as FontScale}
+                onChange={(fontScale) => setStyle({ ...style, fontScale })}
+                options={[
+                  { value: 'sm', label: c.fontSizeSm },
+                  { value: 'md', label: c.fontSizeMd },
+                  { value: 'lg', label: c.fontSizeLg },
+                ]}
+              />
+              <Segmented
+                label={c.fontStyleLabel}
+                value={(style.fontOverride ?? 'template') as FontOverride}
+                onChange={(fontOverride) => setStyle({ ...style, fontOverride })}
+                options={[
+                  { value: 'template', label: c.fontStyleTemplate },
+                  { value: 'body', label: c.fontStyleNaskh },
+                  { value: 'display', label: c.fontStyleDisplay },
+                ]}
+              />
+            </div>
+
+            <label className="block text-[11px] font-semibold text-muted">
+              {c.signatureLabel}
+              <input
+                value={style.signature ?? ''}
+                onChange={(event) =>
+                  setStyle({ ...style, signature: event.target.value.slice(0, 80) })
+                }
+                placeholder={c.signaturePlaceholder}
+                dir="auto"
+                className={`${inputClasses} mt-1`}
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={showFooter}
+                onChange={(e) => setStyle({ ...style, showFooter: e.target.checked })}
+                className="h-4 w-4 accent-[var(--color-accent)]"
+              />
+              <span>{c.showFooterLabel}</span>
+            </label>
+          </section>
+        </Workspace.Pane>
+
+        {/* Stage — Text Picker */}
+        <Workspace.Pane id="stage">
+          <TextPicker
+            blocks={blocks}
+            digits={style.digits}
+            quran={quran}
+            quranErrors={quranErrors}
+            ensureSurah={ensureSurah}
+            onOffer={offer}
+            onRemove={(id) => send({ type: 'remove', id })}
+            onStatus={flash}
+            newBlockId={newBlockId}
+          />
+        </Workspace.Pane>
+
+        {/* Inspector — Live Preview + Size + Share-First Actions + Visual Template Strip + Folded Advanced */}
+        <Workspace.Pane id="inspector" className="space-y-4">
+          {/* 1. Hero Live Preview */}
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="card-studio-preview" className="text-sm font-semibold text-ink">
+                {c.previewTitle}
+                {currentTemplate && (
+                  <span className="ms-2 text-xs font-normal text-muted">
+                    {locale === 'ar' ? currentTemplate.nameAr : currentTemplate.nameEn}
+                  </span>
+                )}
+              </h2>
+              <div className="flex items-center gap-2">
+                {preview && (
+                  <span dir="ltr" className="font-mono-ui text-[10px] text-muted">
+                    {formatBytes(preview.size)}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  disabled={!preview}
+                  data-testid="button-expand-preview"
+                  aria-label={c.expandPreview}
+                  className={`shrink-0 cursor-pointer rounded-full border border-line/80 px-2.5 py-1 text-[10px] font-bold text-muted hover:border-accent/40 hover:text-accent disabled:opacity-40 ${FOCUS_RING}`}
+                >
+                  ⤢
+                </button>
+              </div>
+            </div>
+
+            <div className="relative mt-2 flex min-h-[220px] max-h-[44vh] items-center justify-center rounded-2xl bg-surface/40 p-2">
+              {previewBusy && !preview && (
+                <p className="py-10 text-center text-sm text-muted" role="status">
+                  {c.previewRendering}
+                </p>
+              )}
+              {previewError && (
+                <p
+                  className="rounded-xl border border-clay/50 bg-clay-soft/60 px-4 py-3 text-center text-xs leading-5 text-clay-deep"
+                  role="alert"
+                >
+                  {previewError === 'overflow' ? c.previewOverflow : c.previewFailed}
+                </p>
+              )}
+              {!previewBusy && !previewError && !preview && (
+                <p className="rounded-xl border border-dashed border-line/80 px-4 py-8 text-center text-xs text-muted">
+                  {c.previewEmpty}
+                </p>
+              )}
+              {!previewError && preview && (
+                <div className="relative flex max-h-full min-w-0 flex-col items-center">
+                  {illegible && (
+                    <p
+                      className="mb-2 rounded-xl border border-clay/50 bg-clay-soft/60 px-3 py-1.5 text-[11px] leading-5 text-clay-deep"
+                      role="note"
+                    >
+                      {c.previewIllegible}
+                    </p>
+                  )}
+                  <div className="relative flex max-h-[40vh] min-w-0 items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(true)}
+                      aria-label={c.expandPreview}
+                      className={`max-h-[40vh] max-w-full cursor-zoom-in rounded-xl border-0 bg-transparent p-0 ${FOCUS_RING}`}
+                    >
+                      <img
+                        src={preview.url}
+                        alt={resolved?.map((b) => b.citation).join(' · ') ?? ''}
+                        className={`max-h-[40vh] w-auto max-w-full rounded-xl border border-line/70 object-contain shadow-card transition-opacity duration-150 ${
+                          previewBusy ? 'opacity-65' : 'opacity-100'
+                        }`}
+                      />
+                    </button>
+                    {previewBusy && (
+                      <span
+                        role="status"
+                        className="pointer-events-none absolute rounded-full border border-line/80 bg-paper/90 px-3 py-1 text-[11px] font-semibold text-ink shadow-card backdrop-blur-sm"
+                      >
+                        {c.previewRendering}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-              <section aria-labelledby="card-studio-shape">
-          <h2 id="card-studio-shape" className="text-sm font-semibold text-ink">
-            {c.shapeTitle}
-          </h2>
-  <div className="flex flex-wrap gap-x-4 gap-y-4">
+
+          {/* 2. Frame Size Pills + Share-First Actions */}
+          <div className="space-y-3">
             <Segmented
               label={c.frameLabel}
               value={style.frame}
               onChange={(frame) => setStyle({ ...style, frame })}
               options={[
-                { value: 'square' as FrameId, label: c.frameSquare },
-                { value: 'portrait' as FrameId, label: c.framePortrait },
-                { value: 'story' as FrameId, label: c.frameStory },
+                { value: 'square' as FrameId, label: c.frameSquare, hint: c.frameSquareHint },
+                { value: 'portrait' as FrameId, label: c.framePortrait, hint: c.framePortraitHint },
+                { value: 'story' as FrameId, label: c.frameStory, hint: c.frameStoryHint },
               ]}
             />
-            <Segmented
-              label={c.layoutLabel}
-              value={style.layout ?? 'template'}
-              onChange={(value) => setStyle({ ...style, layout: value === 'template' ? null : (value as 'classic' | 'feature') })}
-              options={[
-                { value: 'template', label: c.layoutFollow },
-                { value: 'classic', label: c.layoutEven },
-                { value: 'feature', label: c.layoutFeatured },
-              ]}
-            />
-            <Segmented
-              label={c.digitsLabel}
-              value={style.digits}
-              onChange={(digits) => setStyle({ ...style, digits: digits as Digits })}
-              options={[
-                { value: 'latn', label: c.digitsLatn },
-                { value: 'arab', label: c.digitsArab },
-              ]}
-            />
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                onClick={() => void download()}
+                disabled={!canExport || downloading}
+                className="flex-1 px-4 py-2.5 text-xs"
+              >
+                {downloading ? c.previewRendering : c.downloadImage}
+              </Button>
+              {canShareFiles && (
+                <Button
+                  variant="outline"
+                  onClick={() => void shareCardImage()}
+                  disabled={!canExport || sharing}
+                  className="px-4 py-2.5 text-xs"
+                >
+                  {sharing ? c.previewRendering : c.shareImage}
+                </Button>
+              )}
+              {canCopyImage && (
+                <Button
+                  variant="outline"
+                  onClick={() => void copyCardImage()}
+                  disabled={!canExport || copyingImage}
+                  className="px-3.5 py-2.5 text-xs"
+                >
+                  {copyingImage ? c.previewRendering : c.copyImage}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() =>
+                  resolved && void copyText(buildTextExport(resolved, renderedFooter))
+                }
+                disabled={!resolved || resolved.length === 0}
+                className="px-3.5 py-2.5 text-xs"
+              >
+                {c.copyText}
+              </Button>
+            </div>
           </div>
 
-        </section>
+          {/* 3. Visual Template Strip (right under the preview!) */}
+          <section aria-labelledby="card-studio-design" className="border-t border-line/60 pt-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="card-studio-design" className="text-xs font-semibold text-ink">
+                {c.designTitle}
+              </h2>
+            </div>
 
-        <section aria-labelledby="card-studio-output">
-          <h2 id="card-studio-output" className="text-sm font-semibold text-ink">
-            {c.outputTitle}
-          </h2>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Segmented
-              label={c.formatLabel}
-              value={style.format}
-              onChange={(format) => setStyle({ ...style, format: format as ImageFormat })}
-              options={[
-                { value: 'png', label: c.formatPng },
-                { value: 'jpeg', label: c.formatJpeg },
-                { value: 'webp', label: c.formatWebp },
-              ]}
-            />
-            <Segmented
-              label={c.resolutionLabel}
-              value={style.resolution}
-              onChange={(resolution) => setStyle({ ...style, resolution: resolution as ImageResolution })}
-              options={[
-                { value: 'full', label: c.resFull },
-                { value: 'compact', label: c.resCompact },
-              ]}
-            />
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
-              <input type="checkbox" checked={includeQr} onChange={(e) => setIncludeQr(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
-              <span>
-                {c.verifyQr}
-                <span className="block text-[10px] text-muted">{c.verifyQrHint}</span>
-              </span>
-            </label>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => void download()} disabled={!resolved || resolved.length === 0 || downloading || previewError !== null} className="px-5 py-2.5 text-xs">
-              {downloading ? c.previewRendering : c.downloadImage}
-            </Button>
-            <Button variant="outline" onClick={() => resolved && void copyText(buildTextExport(resolved, footer))} disabled={!resolved || resolved.length === 0} className="px-5 py-2.5 text-xs">
-              {c.copyText}
-            </Button>
-            <Button variant="outline" onClick={() => resolved && void copyText(buildJsonExport({ blocks: resolved, style, footer, locale, generatedAt: new Date().toISOString() }))} disabled={!resolved || resolved.length === 0} className="px-5 py-2.5 text-xs">
-              {c.copyJson}
-            </Button>
-            <Button variant="outline" onClick={() => void copyText(shareUrl(locale, doc))} disabled={!resolved || resolved.length === 0} className="px-5 py-2.5 text-xs">
-              {c.copyLink}
-            </Button>
-          </div>
-        </section>
-
-        <section className="border-t border-line/60 pt-5">
-          <h3 className="text-xs font-semibold text-ink">{c.printTitle}</h3>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <Segmented
-              label={c.printPaper}
-              value={printPaper}
-              onChange={(paper) => setPrintPaper(paper)}
-              options={[
-                { value: 'a5', label: c.paperA5 },
-                { value: 'a4', label: c.paperA4 },
-              ]}
-            />
-            <Button variant="outline" onClick={() => void printSheet()} disabled={!resolved || resolved.length === 0} className="px-4 py-2 text-xs">
-              {c.printRun}
-            </Button>
-          </div>
-        </section>
-
-        <section className="border-t border-line/60 pt-5">
-          <h3 className="text-xs font-semibold text-ink">{c.batchTitle}</h3>
-          <p className="mt-1 text-[11px] leading-5 text-muted">{c.batchHint}</p>
-          <Button variant="outline" onClick={() => void runBatch()} disabled={!resolved || resolved.length < 1 || batchBusy} className="mt-3 px-4 py-2 text-xs">
-            {batchBusy ? c.previewRendering : c.batchRun}
-          </Button>
-        </section>
-
-        <details
-          className="group border-t border-line/60 pt-5"
-          open={provenanceOpen}
-          onToggle={(event) => setProvenanceOpen(event.currentTarget.open)}
-          data-testid="details-provenance"
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            {c.provenanceTitle}
-            <span
-              aria-hidden="true"
-              className="shrink-0 text-xs text-muted transition-transform group-open:rotate-180"
+            <div
+              role="group"
+              aria-label={c.templateLabel}
+              className="mt-2 flex gap-1.5 overflow-x-auto pb-1"
             >
-              ▾
-            </span>
-          </summary>
-          <div className="pb-1">
-          <p className="mt-1 text-[11px] leading-5 text-muted">{c.provenanceNote}</p>
-          <ul className="mt-3 flex flex-col gap-2">
-            {usedDatasets.length === 0 && <li className="text-xs text-muted">{c.previewEmpty}</li>}
-            {usedDatasets.map((dataset) => dataset && (
-              <li key={dataset.id} className="flex items-center justify-between gap-3 text-xs">
-                {/* A translation appears in the English UI only; Arabic shows
-                    the Arabic name. The version is a code, so it stays as is. */}
-                <span className="text-ink">
-                  {locale === 'ar' ? dataset.nameAr : dataset.name}
-                </span>
-                <span className="flex items-center gap-2">
-                  <span dir="ltr" className="font-mono-ui text-[10px] text-muted">{dataset.version}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${dataset.review.state === 'verified' ? 'bg-accent-soft text-accent' : 'bg-clay-soft text-clay-deep'}`}>
-                    {reviewLabel(dataset.review.state)}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          </div>
-        </details>
+              {(
+                [
+                  ['all', c.tplFamilyAll],
+                  ['minimal', c.tplFamilyMinimal],
+                  ['night', c.tplFamilyNight],
+                  ['parchment', c.tplFamilyParchment],
+                  ['calligraphic', c.tplFamilyCalligraphic],
+                ] as const
+              ).map(([fam, label]) => (
+                <button
+                  key={fam}
+                  type="button"
+                  aria-pressed={tplFamily === fam}
+                  onClick={() => setTplFamily(fam)}
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${FOCUS_RING} ${
+                    tplFamily === fam
+                      ? 'border-accent bg-accent text-paper'
+                      : 'border-line/80 bg-surface/70 text-muted hover:border-accent/40 hover:text-accent'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
-      </Workspace.Pane>
-    </Workspace>
-        {mounted && printImage
-          ? createPortal(
-              <div id="card-studio-print-portal">
-                <style>{printStyles(printModel(printPaper))}</style>
-                <div className="cs-print-sheet">
-                  <img className="cs-print-image" src={printImage} alt="" />
-                  <p className="cs-print-note">{footer}</p>
-                  <p className="cs-print-note">{c.printVerifyNote}</p>
+            <div
+              className="mt-2.5 grid max-h-[260px] grid-cols-3 gap-2 overflow-y-auto pe-1"
+              role="group"
+              aria-label={c.templateLabel}
+            >
+              {filteredTemplates.map((template) => {
+                const active = style.template === template.id
+                return (
+                  <button
+                    key={template.id}
+                    type="button"
+                    onClick={() => setStyle({ ...style, template: template.id })}
+                    aria-pressed={active}
+                    className={`cursor-pointer overflow-hidden rounded-xl border text-start transition-all ${FOCUS_RING} ${
+                      active
+                        ? 'border-accent ring-2 ring-accent/30'
+                        : 'border-line/70 hover:border-accent/40'
+                    }`}
+                  >
+                    {thumbnails[template.id] ? (
+                      <img
+                        src={thumbnails[template.id]}
+                        alt=""
+                        aria-hidden="true"
+                        className="aspect-square w-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex aspect-square w-full items-center justify-center bg-surface/60 text-[10px] text-muted">
+                        …
+                      </span>
+                    )}
+                    <span className="block truncate px-1.5 py-1 text-[10px] font-semibold text-ink">
+                      {locale === 'ar' ? template.nameAr : template.nameEn}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* 4. Folded Advanced, Print, Batch, Project & Provenance */}
+          <details
+            className="group rounded-2xl border border-line/70"
+            data-testid="details-advanced"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <span>{c.advancedOptions}</span>
+              <span
+                aria-hidden="true"
+                className="shrink-0 text-xs text-muted transition-transform group-open:rotate-180"
+              >
+                ▾
+              </span>
+            </summary>
+
+            <div className="space-y-4 border-t border-line/60 px-4 py-4">
+              {/* Format, Quality, Layout, Digits */}
+              <div className="flex flex-wrap gap-3">
+                <Segmented
+                  label={c.formatLabel}
+                  value={style.format}
+                  onChange={(format) => setStyle({ ...style, format: format as ImageFormat })}
+                  options={[
+                    { value: 'png', label: c.formatPng },
+                    { value: 'jpeg', label: c.formatJpeg },
+                    { value: 'webp', label: c.formatWebp },
+                  ]}
+                />
+                <Segmented
+                  label={c.resolutionLabel}
+                  value={style.resolution}
+                  onChange={(resolution) =>
+                    setStyle({ ...style, resolution: resolution as ImageResolution })
+                  }
+                  options={[
+                    { value: 'full', label: c.resFull },
+                    { value: 'compact', label: c.resCompact },
+                  ]}
+                />
+                <Segmented
+                  label={c.layoutLabel}
+                  value={style.layout ?? 'template'}
+                  onChange={(value) =>
+                    setStyle({
+                      ...style,
+                      layout: value === 'template' ? null : (value as 'classic' | 'feature'),
+                    })
+                  }
+                  options={[
+                    { value: 'template', label: c.layoutFollow },
+                    { value: 'classic', label: c.layoutEven },
+                    { value: 'feature', label: c.layoutFeatured },
+                  ]}
+                />
+                <Segmented
+                  label={c.digitsLabel}
+                  value={style.digits}
+                  onChange={(digits) => setStyle({ ...style, digits: digits as Digits })}
+                  options={[
+                    { value: 'latn', label: c.digitsLatn },
+                    { value: 'arab', label: c.digitsArab },
+                  ]}
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
+                <input
+                  type="checkbox"
+                  checked={includeQr}
+                  onChange={(e) => setIncludeQr(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--color-accent)]"
+                />
+                <span>
+                  {c.verifyQr}
+                  <span className="block text-[10px] text-muted">{c.verifyQrHint}</span>
+                </span>
+              </label>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => void copyText(shareUrl(locale, doc))}
+                  disabled={!resolved || resolved.length === 0}
+                  className="px-3.5 py-2 text-xs"
+                >
+                  {c.copyLink}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void runBatch()}
+                  disabled={!resolved || resolved.length < 1 || batchBusy}
+                  className="px-3.5 py-2 text-xs"
+                >
+                  {batchBusy ? c.previewRendering : c.batchRun}
+                </Button>
+              </div>
+
+              {/* Print */}
+              <div className="border-t border-line/60 pt-3">
+                <h3 className="text-xs font-semibold text-ink">{c.printTitle}</h3>
+                <div className="mt-2 flex flex-wrap items-end gap-3">
+                  <Segmented
+                    label={c.printPaper}
+                    value={printPaper}
+                    onChange={(paper) => setPrintPaper(paper)}
+                    options={[
+                      { value: 'a5', label: c.paperA5 },
+                      { value: 'a4', label: c.paperA4 },
+                    ]}
+                  />
+                  <Button
+                    variant="outline"
+                    onClick={() => void printSheet()}
+                    disabled={!resolved || resolved.length === 0}
+                    className="px-3.5 py-2 text-xs"
+                  >
+                    {c.printRun}
+                  </Button>
                 </div>
-              </div>,
-              document.body,
-            )
-          : null}
+              </div>
 
-      {/* Expanded canvas. Sized by height, not width, so a story frame keeps
-          its aspect ratio instead of being letterboxed. */}
+              {/* Project Save / Open & Local Storage Opt-in */}
+              <div className="space-y-2.5 border-t border-line/60 pt-3">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={saveProject} className="px-3 py-1.5 text-xs">
+                    {c.projectSave}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => fileRef.current?.click()}
+                    className="px-3 py-1.5 text-xs"
+                  >
+                    {c.projectOpen}
+                  </Button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      if (file) void openProject(file)
+                      event.target.value = ''
+                    }}
+                  />
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
+                  <input
+                    id="card-studio-autosave"
+                    type="checkbox"
+                    checked={autosave}
+                    onChange={(e) => setAutosave(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--color-accent)]"
+                  />
+                  <span>{c.saveOnDevice}</span>
+                </label>
+              </div>
+
+              {/* Provenance */}
+              <div className="border-t border-line/60 pt-3">
+                <h3 className="text-xs font-semibold text-ink">{c.provenanceTitle}</h3>
+                <p className="mt-1 text-[11px] leading-5 text-muted">{c.provenanceNote}</p>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {usedDatasets.length === 0 && (
+                    <li className="text-xs text-muted">{c.previewEmpty}</li>
+                  )}
+                  {usedDatasets.map(
+                    (dataset) =>
+                      dataset && (
+                        <li
+                          key={dataset.id}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="text-ink">
+                            {locale === 'ar' ? dataset.nameAr : dataset.name}
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <span dir="ltr" className="font-mono-ui text-[10px] text-muted">
+                              {dataset.version}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                dataset.review.state === 'verified'
+                                  ? 'bg-accent-soft text-accent'
+                                  : 'bg-clay-soft text-clay-deep'
+                              }`}
+                            >
+                              {reviewLabel(dataset.review.state)}
+                            </span>
+                          </span>
+                        </li>
+                      ),
+                  )}
+                </ul>
+              </div>
+            </div>
+          </details>
+        </Workspace.Pane>
+      </Workspace>
+
+      {mounted && printImage
+        ? createPortal(
+            <div id="card-studio-print-portal">
+              <style>{printStyles(printModel(printPaper))}</style>
+              <div className="cs-print-sheet">
+                <img className="cs-print-image" src={printImage} alt="" />
+                {renderedFooter && <p className="cs-print-note">{renderedFooter}</p>}
+                <p className="cs-print-note">{c.printVerifyNote}</p>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+
       <dialog
         ref={expandRef}
         onClose={() => setPreviewOpen(false)}
@@ -1001,7 +1456,7 @@ export default function CardStudioTry() {
             type="button"
             onClick={() => setPreviewOpen(false)}
             data-testid="button-close-preview"
-            className={`rounded-full border border-line/80 px-3 py-1 text-xs font-bold text-muted hover:text-accent ${FOCUS_RING}`}
+            className={`cursor-pointer rounded-full border border-line/80 px-3 py-1 text-xs font-bold text-muted hover:text-accent ${FOCUS_RING}`}
           >
             ✕
           </button>
