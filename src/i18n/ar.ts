@@ -27,6 +27,9 @@ export const ar: Dictionary = {
     navCurrentTool: 'الحالية',
     navQuickSwitch: 'الأدوات',
     navClearSearch: 'مسح البحث',
+    navPublishedGroup: 'الأدوات المنشورة',
+    navLabsGroup: 'تحت التجربة (للمراجعة)',
+    labsBadge: 'تحت التجربة',
   },
   home: {
     heroLine1: 'جد الأداة.',
@@ -87,6 +90,10 @@ export const ar: Dictionary = {
     sortReadyFirst: 'الجاهز أولاً',
     sortRecent: 'الأحدث تحديثاً',
     sortLabel: 'الترتيب',
+    publishedHeading: 'الأدوات المنشورة',
+    labsHeading: 'مختبر وقف — تحت التجربة',
+    labsSubtitle: 'أدوات جديدة غير تقليدية قيد التجربة والمراجعة قبل الاعتماد والنشر.',
+    labsFilterChip: 'تحت التجربة',
   },
   tool: {
     processingNote: 'أين تجري المعالجة',

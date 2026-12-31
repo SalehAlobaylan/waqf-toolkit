@@ -17,6 +17,9 @@
   <url><loc>https://waqf-toolkit.vercel.app/en/tools/zakat-calculator</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/en/tools/adhkar-companion</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/en/tools/card-studio</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/en/tools/quran-verifier</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/en/tools/citation-studio</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/en/tools/family-khatmah</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/contribute</loc></url>
@@ -34,4 +37,7 @@
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools/zakat-calculator</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools/adhkar-companion</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools/card-studio</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/ar/tools/quran-verifier</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/ar/tools/citation-studio</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/ar/tools/family-khatmah</loc></url>
 </urlset>

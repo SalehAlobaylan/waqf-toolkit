@@ -1,4 +1,5 @@
 import type { Locale } from '@/i18n'
+import { REPO_URL } from '@/lib/github'
 
 export type ToolStatus = 'available' | 'experimental' | 'planned' | 'archived'
 export type ToolCategory = 'Media' | 'Privacy' | 'Documents' | 'Everyday'
@@ -308,7 +309,8 @@ export const TOOLS: Tool[] = [
     description:
       'Enter any location or use your device, see the initial great-circle bearing to the Kaaba clockwise from true north, and align a static dial with a trusted true-north reference.',
     category: 'Everyday',
-    status: 'experimental',
+    status: 'available',
+    repoUrl: REPO_URL,
     license: 'Apache-2.0',
     stack: ['TypeScript'],
     processing: 'browser',
@@ -336,7 +338,8 @@ export const TOOLS: Tool[] = [
     description:
       'Calculate Fajr, sunrise, Dhuhr, Asr, Maghrib, and Isha for any date, coordinate, and IANA timezone. Choose a named method or custom angles, juristic, high-latitude rule, and minute adjustments — all documented in the methodology.',
     category: 'Everyday',
-    status: 'experimental',
+    status: 'available',
+    repoUrl: REPO_URL,
     license: 'Apache-2.0',
     stack: ['TypeScript'],
     processing: 'browser',
@@ -365,7 +368,8 @@ export const TOOLS: Tool[] = [
     description:
       'Bidirectional Gregorian ↔ Hijri conversion with explicit variant choice. Umm al-Qura uses the official Saudi table (1356–1500 AH); Civil uses the 30-year tabular cycle. Variant, version, and warning travel with every export.',
     category: 'Everyday',
-    status: 'experimental',
+    status: 'available',
+    repoUrl: REPO_URL,
     license: 'Apache-2.0',
     stack: ['TypeScript'],
     processing: 'browser',
@@ -392,7 +396,8 @@ export const TOOLS: Tool[] = [
     description:
       'A worksheet for cash, gold, silver, investments, receivables, and short-term liabilities. Choose gold (85g) or silver (595g) nisab, confirm hawl, and get an itemized 2.5% estimate with full trace. Not a fatwa — verify with qualified authority.',
     category: 'Everyday',
-    status: 'experimental',
+    status: 'available',
+    repoUrl: REPO_URL,
     license: 'Apache-2.0',
     stack: ['TypeScript', 'decimal.js'],
     processing: 'browser',
@@ -419,7 +424,8 @@ export const TOOLS: Tool[] = [
     description:
       'A curated set of morning and evening adhkar with prescribed counts, a calm focus counter, and optional on-device progress. Copy a card with full source or print a booklet. Not a fatwa — verify wording with a qualified teacher.',
     category: 'Everyday',
-    status: 'experimental',
+    status: 'available',
+    repoUrl: REPO_URL,
     license: 'Apache-2.0',
     stack: ['TypeScript'],
     processing: 'browser',
@@ -448,7 +454,8 @@ export const TOOLS: Tool[] = [
     description:
       'Pick Arabic text from a curated Dua starter set, the Quran (Tanzil Uthmani, verbatim), or scholar quotes; combine up to three blocks in one of 23 art-directed templates; and export a PNG/JPG/WebP card, a print sheet, a carousel ZIP, or text/JSON with full provenance. Arabic typography is measured, never clipped, and never auto-corrected. Arabic only — no translation, no uploads.',
     category: 'Everyday',
-    status: 'experimental',
+    status: 'available',
+    repoUrl: REPO_URL,
     license: 'Apache-2.0',
     stack: ['TypeScript', 'Canvas API'],
     processing: 'browser',
@@ -468,6 +475,93 @@ export const TOOLS: Tool[] = [
     supportedFormats: ['PNG', 'JPEG', 'WebP', 'JSON', 'TXT'],
     featured: true,
     updatedAt: '2026-09-13',
+  },
+  {
+    slug: 'quran-verifier',
+    name: 'Quran Paste & Citation Formatter',
+    shortDescription:
+      'Paste any Arabic draft to detect verses, fix Uthmani spelling verbatim, and format citations.',
+    description:
+      'Audits pasted articles, threads, or WhatsApp messages locally against Tanzil Uthmani v1.1. Highlights orthographic drift word-by-word without mutating canonical text and formats clean WhatsApp, Markdown, or academic citations.',
+    category: 'Documents',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'Verification runs entirely in your browser against bundled Tanzil Uthmani data — your draft is never uploaded.',
+    translations: {
+      ar: {
+        name: 'مدقّق ومُنسّق الآيات التلقائي',
+        shortDescription:
+          'ألصق أي مسودة لاكتشاف الآيات وتصحيحها بالرسم العثماني حرفياً وتنسيق تخريجها.',
+        description:
+          'يدقّق المقالات والمنشورات ورسائل الواتساب محلياً مقابل مصحف تنزيل العثماني (v1.1)، ويعرض الفروقات بوضوح دون أي تعديل آلي على النص المقدس، مع تنسيق فوري للواتساب أو Markdown أو الأبحاث.',
+        processingNote:
+          'يتم التدقيق بالكامل داخل متصفحك مقابل بيانات تنزيل العثمانية — لا تُرفع مسودتك لأي خادم.',
+      },
+    },
+    supportedFormats: ['TXT', 'MD', 'JSON'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'citation-studio',
+    name: 'Verified Citation Builder',
+    shortDescription:
+      'Compose source-locked Hadith or scholar quotes whose book, number, and grading survive forwarding.',
+    description:
+      'Binds Arabic text with structured provenance (collection, book, numbering system, grading, and grader) into WhatsApp-safe text, Markdown footnotes, and PNG cards — clearly distinguishing verified packs from manual entries.',
+    category: 'Documents',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript', 'Canvas API'],
+    processing: 'browser',
+    processingNote:
+      'Citations and PNG cards are generated in your browser — nothing is sent to any server.',
+    translations: {
+      ar: {
+        name: 'عدسة التوثيق والاقتباس',
+        shortDescription:
+          'ركّب اقتباساً موثّقاً من الحديث أو كلام العلماء يحفظ مصدره ورقمه ودرجته عند إعادة التوجيه.',
+        description:
+          'يربط النص العربي ببطاقة تخريج منظّمة (الكتاب، الباب، الرقم ونظام الترقيم، الدرجة والمحقق) في نص واتساب وهامش Markdown وبطاقة PNG، مع فصل واضح بين المختارات الموثّقة والنصوص المدخلة يدوياً.',
+        processingNote:
+          'يُبنى الاقتباس وتُصدَّر البطاقة داخل متصفحك بالكامل — لا يُرسل أي شيء لأي خادم.',
+      },
+    },
+    supportedFormats: ['PNG', 'MD', 'TXT'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'family-khatmah',
+    name: 'Family Khatmah Sheet',
+    shortDescription:
+      'Coordinate a 30-Juz family or group Quran khatmah with zero login — export a status PNG or WhatsApp list.',
+    description:
+      'Replaces messy WhatsApp copy-paste lists with a clean 30-Juz board, stale-claim reminders, a dignified 30-tile visual PNG card, and zero-server share links stored strictly in the URL hash.',
+    category: 'Everyday',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript', 'Canvas API'],
+    processing: 'browser',
+    processingNote:
+      'Names and Juz assignments stay in your browser and inside the URL hash fragment — never sent to a server.',
+    translations: {
+      ar: {
+        name: 'منسّق الختمة العائلية',
+        shortDescription:
+          'وزّع أجزاء الختمة الثلاثين للعائلة أو القروب بلا تسجيل — وصدّر بطاقة حالة PNG أو قائمة واتساب.',
+        description:
+          'يستبدل قوائم النسخ واللصق الفوضوية بلوحة نظيفة لـ 30 جزءاً مع تنبيه الأجزاء المتأخرة، وبطاقة حالة بصرية راقية بصيغة PNG، ورابط مشاركة محلي يُحفظ داخل عنوان المتصفح دون أي خادم.',
+        processingNote:
+          'تبقى الأسماء وتوزيع الأجزاء داخل متصفحك وفي جزء الرابط المحلي (#) فقط — لا تُرسل لأي خادم.',
+      },
+    },
+    supportedFormats: ['PNG', 'TXT'],
+    featured: false,
+    updatedAt: '2026-12-31',
   },
 ]
 

@@ -178,51 +178,85 @@ function ToolsMenu({ currentSlug }: { currentSlug?: string }) {
               </button>
             )}
           </div>
-          <div className="relative z-10 space-y-0.5">
+          <div className="relative z-10 max-h-[65vh] space-y-1 overflow-y-auto pe-0.5">
             {filteredTools.length === 0 ? (
               <p className="px-3 py-3 text-center text-xs text-muted">
                 {t.site.navSearchEmpty}
               </p>
             ) : (
-              filteredTools.map((tool) => {
-                const text = localizedTool(tool, locale)
-                const isCurrent = tool.slug === currentSlug
-                return (
-                  <Link
-                    key={tool.slug}
-                    to="/$locale/tools/$slug"
-                    params={{ locale, slug: tool.slug }}
-                    role="menuitem"
-                    onClick={() => {
-                      setOpen(false)
-                      setQuery('')
-                    }}
-                    data-testid={`menu-tool-${tool.slug}`}
-                    aria-current={isCurrent ? 'page' : undefined}
-                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
-                      isCurrent
-                        ? 'bg-accent-soft/80 font-semibold text-accent-strong'
-                        : 'text-muted hover:bg-surface/90 hover:text-ink'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+              (() => {
+                const published = filteredTools.filter((item) => item.status === 'available')
+                const labs = filteredTools.filter((item) => item.status === 'experimental')
+                const renderItem = (tool: (typeof filteredTools)[number]) => {
+                  const text = localizedTool(tool, locale)
+                  const isCurrent = tool.slug === currentSlug
+                  const isLab = tool.status === 'experimental'
+                  return (
+                    <Link
+                      key={tool.slug}
+                      to="/$locale/tools/$slug"
+                      params={{ locale, slug: tool.slug }}
+                      role="menuitem"
+                      onClick={() => {
+                        setOpen(false)
+                        setQuery('')
+                      }}
+                      data-testid={`menu-tool-${tool.slug}`}
+                      aria-current={isCurrent ? 'page' : undefined}
+                      className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
                         isCurrent
-                          ? 'border-accent/30 bg-accent text-brand-cream'
-                          : 'border-line/70 bg-paper/80 text-accent'
+                          ? 'bg-accent-soft/80 font-semibold text-accent-strong'
+                          : 'text-muted hover:bg-surface/90 hover:text-ink'
                       }`}
                     >
-                      <ToolGlyph slug={tool.slug} className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{text.name}</span>
-                    {isCurrent && (
-                      <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-strong">
-                        {t.site.navCurrentTool}
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                          isCurrent
+                            ? 'border-accent/30 bg-accent text-brand-cream'
+                            : isLab
+                              ? 'border-clay/30 bg-clay-soft/60 text-clay-deep'
+                              : 'border-line/70 bg-paper/80 text-accent'
+                        }`}
+                      >
+                        <ToolGlyph slug={tool.slug} className="h-3.5 w-3.5" />
                       </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{text.name}</span>
+                      {isCurrent ? (
+                        <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-strong">
+                          {t.site.navCurrentTool}
+                        </span>
+                      ) : isLab ? (
+                        <span className="shrink-0 rounded-full bg-clay-soft px-1.5 py-0.5 text-[9px] font-semibold text-clay-deep">
+                          {t.site.labsBadge}
+                        </span>
+                      ) : null}
+                    </Link>
+                  )
+                }
+                return (
+                  <>
+                    {published.length > 0 && (
+                      <div className="space-y-0.5">
+                        {labs.length > 0 && (
+                          <p className="px-2.5 pb-0.5 pt-1 text-[10px] font-semibold text-muted">
+                            {t.site.navPublishedGroup}
+                          </p>
+                        )}
+                        {published.map(renderItem)}
+                      </div>
                     )}
-                  </Link>
+                    {labs.length > 0 && (
+                      <div className={published.length > 0 ? 'space-y-0.5 border-t border-line/60 pt-1.5' : 'space-y-0.5'}>
+                        <p className="flex items-center gap-1.5 px-2.5 pb-0.5 pt-0.5 text-[10px] font-semibold text-clay-deep">
+                          <span className="h-1.5 w-1.5 rounded-full bg-clay" aria-hidden="true" />
+                          {t.site.navLabsGroup}
+                        </p>
+                        {labs.map(renderItem)}
+                      </div>
+                    )}
+                  </>
                 )
-              })
+              })()
             )}
           </div>
           <Link
@@ -306,6 +340,11 @@ export function SiteHeader() {
               <h1 className="truncate text-sm font-semibold text-ink">
                 {toolText.name}
               </h1>
+              {tool.status === 'experimental' && (
+                <span className="hidden shrink-0 rounded-full bg-clay-soft px-2 py-0.5 text-[10px] font-semibold text-clay-deep sm:inline-flex">
+                  {t.site.labsBadge}
+                </span>
+              )}
               <SaveButton
                 saved={saved.isSaved(tool.slug)}
                 onToggle={() => saved.toggle(tool.slug)}

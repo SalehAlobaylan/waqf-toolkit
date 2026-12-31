@@ -95,4 +95,19 @@ export const TOOL_LAYOUTS: Record<string, ToolLayout> = {
     panes: ['stage', 'panel', 'inspector'],
     dir: 'adhkar-companion',
   },
+  'quran-verifier': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'quran-verifier',
+  },
+  'citation-studio': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'citation-studio',
+  },
+  'family-khatmah': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'family-khatmah',
+  },
 }

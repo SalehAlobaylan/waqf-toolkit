@@ -398,50 +398,151 @@ function DirectoryView({
         </aside>
 
         <div className="min-w-0 flex-1">
-          {/* Sort */}
-          <div
-            role="group"
-            aria-label={t.directory.sortLabel}
-            className="mb-3 flex items-center gap-1.5"
-          >
-            <button
-              type="button"
-              onClick={() => setSortMode('ready')}
-              aria-pressed={sortMode === 'ready'}
-              data-testid="button-sort-ready"
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs transition-colors ${
-                sortMode === 'ready'
-                  ? 'bg-accent font-semibold text-paper'
-                  : 'text-muted hover:bg-line/60 hover:text-ink'
-              }`}
+          {/* Sort + quick Labs pill */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label={t.directory.sortLabel}
+              className="flex items-center gap-1.5"
             >
-              {t.directory.sortReadyFirst}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSortMode('recent')}
-              aria-pressed={sortMode === 'recent'}
-              data-testid="button-sort-recent"
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-xs transition-colors ${
-                sortMode === 'recent'
-                  ? 'bg-accent font-semibold text-paper'
-                  : 'text-muted hover:bg-line/60 hover:text-ink'
-              }`}
-            >
-              {t.directory.sortRecent}
-            </button>
+              <button
+                type="button"
+                onClick={() => setSortMode('ready')}
+                aria-pressed={sortMode === 'ready'}
+                data-testid="button-sort-ready"
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs transition-colors ${
+                  sortMode === 'ready'
+                    ? 'bg-accent font-semibold text-paper'
+                    : 'text-muted hover:bg-line/60 hover:text-ink'
+                }`}
+              >
+                {t.directory.sortReadyFirst}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortMode('recent')}
+                aria-pressed={sortMode === 'recent'}
+                data-testid="button-sort-recent"
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs transition-colors ${
+                  sortMode === 'recent'
+                    ? 'bg-accent font-semibold text-paper'
+                    : 'text-muted hover:bg-line/60 hover:text-ink'
+                }`}
+              >
+                {t.directory.sortRecent}
+              </button>
+            </div>
+            {(statusCounts.get('experimental') ?? 0) > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setStatus((prev) => (prev === 'experimental' ? 'all' : 'experimental'))
+                }
+                aria-pressed={status === 'experimental'}
+                data-testid="button-quick-labs"
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  status === 'experimental'
+                    ? 'border-clay bg-clay-soft text-clay-deep'
+                    : 'border-clay/35 bg-clay-soft/45 text-clay-deep hover:bg-clay-soft'
+                }`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-clay" aria-hidden="true" />
+                {t.directory.labsFilterChip} ({statusCounts.get('experimental')})
+              </button>
+            )}
           </div>
           {filtered.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((tool) => (
-                <ToolCard
-                  key={tool.slug}
-                  tool={tool}
-                  saved={saved.isSaved(tool.slug)}
-                  onToggleSave={saved.toggle}
-                />
-              ))}
-            </div>
+            (() => {
+              const published = filtered.filter((tool) => tool.status === 'available')
+              const labs = filtered.filter((tool) => tool.status === 'experimental')
+              const others = filtered.filter(
+                (tool) => tool.status !== 'available' && tool.status !== 'experimental',
+              )
+              const showGrouped =
+                status === 'all' && sortMode === 'ready' && published.length > 0 && labs.length > 0
+              if (!showGrouped) {
+                return (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {filtered.map((tool) => (
+                      <ToolCard
+                        key={tool.slug}
+                        tool={tool}
+                        saved={saved.isSaved(tool.slug)}
+                        onToggleSave={saved.toggle}
+                      />
+                    ))}
+                  </div>
+                )
+              }
+              return (
+                <div className="space-y-8">
+                  <section>
+                    <div className="mb-3 flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                      <h2 className="font-display text-lg font-semibold text-ink">
+                        {t.directory.publishedHeading}
+                      </h2>
+                      <span className="font-mono-ui text-xs text-muted">
+                        ({published.length})
+                      </span>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {published.map((tool) => (
+                        <ToolCard
+                          key={tool.slug}
+                          tool={tool}
+                          saved={saved.isSaved(tool.slug)}
+                          onToggleSave={saved.toggle}
+                        />
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="rounded-[24px] border border-clay/30 bg-clay-soft/20 p-4 sm:p-5">
+                    <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full bg-clay" aria-hidden="true" />
+                        <h2 className="font-display text-lg font-semibold text-ink">
+                          {t.directory.labsHeading}
+                        </h2>
+                        <span className="rounded-full bg-clay-soft px-2 py-0.5 font-mono-ui text-[10px] font-bold text-clay-deep">
+                          {labs.length}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted">{t.directory.labsSubtitle}</p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {labs.map((tool) => (
+                        <ToolCard
+                          key={tool.slug}
+                          tool={tool}
+                          saved={saved.isSaved(tool.slug)}
+                          onToggleSave={saved.toggle}
+                        />
+                      ))}
+                    </div>
+                  </section>
+
+                  {others.length > 0 && (
+                    <section>
+                      <p className="eyebrow mb-3 text-muted">
+                        {t.site.archivedToolsLabel} ({others.length})
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {others.map((tool) => (
+                          <ToolCard
+                            key={tool.slug}
+                            tool={tool}
+                            saved={saved.isSaved(tool.slug)}
+                            onToggleSave={saved.toggle}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )
+            })()
           ) : (
             <EmptyState
               query={search}
