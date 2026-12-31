@@ -31,12 +31,15 @@ function todayISO(): string {
 }
 
 function sanitizeDecimalInput(v: string): string {
-  // Keep digits, single dot, leading minus for validation (engine will reject negatives visibly)
-  // eslint-disable-next-line no-useless-escape
-  let s = v.replace(/[^0-9.\-]/g, '')
-  // Only one dot
+  // Normalize Arabic-Indic/Eastern Arabic numerals and separators, then keep digits, dot, and optional leading minus.
+  let s = v
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, '.')
+    .replace(/[٬,]/g, '')
+    // eslint-disable-next-line no-useless-escape
+    .replace(/[^0-9.\-]/g, '')
   s = s.replace(/(\..*)\./g, '$1')
-  // Only leading minus
   s = s.replace(/(?!^)-/g, '')
   return s
 }
@@ -511,7 +514,6 @@ export default function ZakatCalculatorTry() {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-[11px] leading-4 text-muted">{t.zakat.hawlHint}</p>
         </div>
 
         {/* Hawl — gate, directly under nisab */}
