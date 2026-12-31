@@ -25,6 +25,9 @@ export const en = {
     navCurrentTool: 'Here',
     navQuickSwitch: 'Tools',
     navClearSearch: 'Clear search',
+    navPublishedGroup: 'Published tools',
+    navLabsGroup: 'Under experimentation',
+    labsBadge: 'Labs · Beta',
   },
   home: {
     heroLine1: 'Find the tool.',
@@ -86,6 +89,10 @@ export const en = {
     sortReadyFirst: 'Ready first',
     sortRecent: 'Recently updated',
     sortLabel: 'Sort',
+    publishedHeading: 'Published tools',
+    labsHeading: 'Under experimentation — Labs',
+    labsSubtitle: 'New non-traditional tools built for review and feedback before publishing.',
+    labsFilterChip: 'Under experimentation',
   },
   tool: {
     processingNote: 'Where processing happens',

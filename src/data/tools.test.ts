@@ -132,6 +132,9 @@ describe('tool catalog invariants', () => {
       'hijri-converter': 'src/tools/hijri-converter/hijri-converter-try.tsx',
       'zakat-calculator': 'src/tools/zakat-calculator/zakat-calculator-try.tsx',
       'adhkar-companion': 'src/tools/adhkar-companion/adhkar-try.tsx',
+      'quran-verifier': 'src/tools/quran-verifier/quran-verifier-try.tsx',
+      'citation-studio': 'src/tools/citation-studio/citation-studio-try.tsx',
+      'family-khatmah': 'src/tools/family-khatmah/family-khatmah-try.tsx',
     }
     for (const [slug, file] of Object.entries(files)) {
       const source = readFileSync(file, 'utf-8')

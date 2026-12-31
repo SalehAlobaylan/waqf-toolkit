@@ -367,11 +367,14 @@ export function ToolNavDrawer({
               </Link>
             </div>
           ) : (
-            <ul className="space-y-1.5">
-              {filteredTools.map((tool, index) => {
+            (() => {
+              const published = filteredTools.filter((item) => item.status === 'available')
+              const labs = filteredTools.filter((item) => item.status === 'experimental')
+              const renderItem = (tool: Tool, index: number) => {
                 const text = localizedTool(tool, locale)
                 const isCurrent = tool.slug === currentSlug
                 const isSaved = savedSlugs.includes(tool.slug)
+                const isLab = tool.status === 'experimental'
                 const isHighlighted = hasQuery && index === clampedIndex
                 return (
                   <li
@@ -401,7 +404,9 @@ export function ToolNavDrawer({
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105 ${
                           isCurrent
                             ? 'border-accent/30 bg-accent text-brand-cream'
-                            : 'border-line/80 bg-paper/90 text-accent'
+                            : isLab
+                              ? 'border-clay/30 bg-clay-soft/60 text-clay-deep'
+                              : 'border-line/80 bg-paper/90 text-accent'
                         }`}
                       >
                         <ToolGlyph slug={tool.slug} className="h-[18px] w-[18px]" />
@@ -421,6 +426,11 @@ export function ToolNavDrawer({
                               className="h-3 w-3 shrink-0 text-clay"
                             />
                           )}
+                          {isLab && !isCurrent && (
+                            <span className="shrink-0 rounded-full bg-clay-soft px-1.5 py-0.5 text-[9px] font-semibold text-clay-deep">
+                              {t.site.labsBadge}
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 truncate text-[11px] leading-4 text-muted">
                           {text.shortDescription}
@@ -436,8 +446,35 @@ export function ToolNavDrawer({
                     </Link>
                   </li>
                 )
-              })}
-            </ul>
+              }
+              return (
+                <div className="space-y-3">
+                  {published.length > 0 && (
+                    <div>
+                      {labs.length > 0 && (
+                        <p className="mb-1.5 px-1 text-[10px] font-semibold text-muted">
+                          {t.site.navPublishedGroup} ({published.length})
+                        </p>
+                      )}
+                      <ul className="space-y-1.5">
+                        {published.map((tool, i) => renderItem(tool, i))}
+                      </ul>
+                    </div>
+                  )}
+                  {labs.length > 0 && (
+                    <div className={published.length > 0 ? 'border-t border-line/60 pt-2.5' : ''}>
+                      <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[10px] font-semibold text-clay-deep">
+                        <span className="h-1.5 w-1.5 rounded-full bg-clay" aria-hidden="true" />
+                        {t.site.navLabsGroup} ({labs.length})
+                      </p>
+                      <ul className="space-y-1.5">
+                        {labs.map((tool, i) => renderItem(tool, published.length + i))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )
+            })()
           )}
         </nav>
 
