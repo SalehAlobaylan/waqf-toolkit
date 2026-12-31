@@ -75,7 +75,7 @@ export default function CitationStudioTry() {
     ctx.direction = 'rtl'
     ctx.textAlign = 'center'
     ctx.fillStyle = isDaif ? '#7C4A2D' : '#145341'
-    ctx.font = '700 24px "IBM Plex Sans Arabic", system-ui, sans-serif'
+    ctx.font = '700 24px "Thmanyah Sans", system-ui, sans-serif'
     const topBadge = isDaif
       ? 'تنبيه علمي — حديث ضعيف'
       : citation.packVerified
@@ -85,7 +85,7 @@ export default function CitationStudioTry() {
 
     // Wrap Arabic text
     ctx.fillStyle = '#1C2421'
-    ctx.font = '600 42px "Amiri", "IBM Plex Sans Arabic", serif'
+    ctx.font = '600 42px "Amiri", "Thmanyah Sans", serif'
     const words = `«${citation.textAr.trim()}${citation.isTruncated ? ' [...]' : ''}»`.split(/\s+/)
     const lines: string[] = []
     let cur = ''
@@ -110,10 +110,10 @@ export default function CitationStudioTry() {
     ctx.fillStyle = isDaif ? '#EAE2D8' : '#E6EFEA'
     ctx.fillRect(64, H - 200, W - 128, 120)
     ctx.fillStyle = '#145341'
-    ctx.font = '600 22px "IBM Plex Sans Arabic", system-ui, sans-serif'
+    ctx.font = '600 22px "Thmanyah Sans", system-ui, sans-serif'
     ctx.fillText(provenanceLine.slice(0, 90), W / 2, H - 144)
     ctx.fillStyle = '#5B6762'
-    ctx.font = '400 18px "IBM Plex Sans Arabic", system-ui, sans-serif'
+    ctx.font = '400 18px "Thmanyah Sans", system-ui, sans-serif'
     ctx.fillText('صندوق أدوات وقف — عدسة التوثيق والاقتباس', W / 2, H - 102)
 
     const link = document.createElement('a')

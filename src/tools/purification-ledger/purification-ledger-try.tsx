@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n'
 import { Workspace } from '@/components/ui'
 import { ToolAppBar } from '@/components/tool-app'
 import { TOOL_LAYOUTS } from '@/lib/panes'
+import { downloadTextFile } from '@/lib/ics'
 import {
   computePurificationLedger,
   createDefaultHoldings,
@@ -81,6 +82,34 @@ export default function PurificationLedgerTry() {
             className="cursor-pointer rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-paper hover:bg-accent-strong"
           >
             {isAr ? '+ إضافة سهم' : '+ Add Holding'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const header = 'Ticker,Shares,Dividends,HaramPct,PerShareFactor,DaysHeld,Due,Paid'
+              const lines = holdings.map((h, i) =>
+                [
+                  h.ticker,
+                  h.shares,
+                  h.dividendsReceived,
+                  h.haramPercent,
+                  h.perShareFactor,
+                  h.daysHeld,
+                  (summary.rows[i]?.purificationDue ?? 0).toFixed(2),
+                  h.paidOut ? 'yes' : 'no',
+                ].join(','),
+              )
+              downloadTextFile(
+                'purification-ledger.csv',
+                [header, ...lines].join('\n'),
+                'text/csv;charset=utf-8',
+              )
+              setMsg(isAr ? 'تم تصدير كشف التطهير CSV' : 'Purification ledger CSV exported')
+              window.setTimeout(() => setMsg(null), 2200)
+            }}
+            className="cursor-pointer rounded-full border border-accent/40 bg-accent-soft/70 px-3.5 py-1.5 text-xs font-semibold text-accent"
+          >
+            {isAr ? 'تصدير CSV' : 'Export CSV'}
           </button>
           <button
             type="button"
@@ -248,12 +277,22 @@ export default function PurificationLedgerTry() {
                           {(row?.purificationDue ?? 0).toFixed(2)}
                         </td>
                         <td className="px-2.5 py-2">
-                          <input
-                            type="checkbox"
-                            checked={h.paidOut}
-                            onChange={(e) => updateHolding(h.id, { paidOut: e.target.checked })}
-                            aria-label={`${h.ticker} paid`}
-                          />
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={h.paidOut}
+                              onChange={(e) => updateHolding(h.id, { paidOut: e.target.checked })}
+                              aria-label={`${h.ticker} paid`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setHoldings((prev) => prev.filter((x) => x.id !== h.id))}
+                              aria-label={`${h.ticker} delete`}
+                              className="cursor-pointer text-xs text-muted hover:text-ink"
+                            >
+                              ×
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     )

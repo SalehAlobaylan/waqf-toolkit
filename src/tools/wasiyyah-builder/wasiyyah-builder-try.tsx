@@ -355,19 +355,34 @@ export default function WasiyyahBuilderTry() {
               </div>
               {state.bequests.map((b) => (
                 <div key={b.id} className="space-y-2 rounded-xl border border-line bg-paper p-2.5 text-xs">
-                  <input
-                    type="text"
-                    value={b.beneficiary}
-                    onChange={(e) =>
-                      setState((p) => ({
-                        ...p,
-                        bequests: p.bequests.map((x) =>
-                          x.id === b.id ? { ...x, beneficiary: e.target.value } : x,
-                        ),
-                      }))
-                    }
-                    className="w-full rounded-lg border border-line px-2 py-1 text-xs text-ink"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={b.beneficiary}
+                      onChange={(e) =>
+                        setState((p) => ({
+                          ...p,
+                          bequests: p.bequests.map((x) =>
+                            x.id === b.id ? { ...x, beneficiary: e.target.value } : x,
+                          ),
+                        }))
+                      }
+                      className="min-w-0 flex-1 rounded-lg border border-line px-2 py-1 text-xs text-ink"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((p) => ({
+                          ...p,
+                          bequests: p.bequests.filter((x) => x.id !== b.id),
+                        }))
+                      }
+                      aria-label={isAr ? 'حذف الوصية' : 'Remove bequest'}
+                      className="cursor-pointer rounded-lg border border-line px-2 py-1 text-[11px] text-muted hover:text-ink"
+                    >
+                      ×
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     <select
                       value={b.kind}
@@ -414,6 +429,220 @@ export default function WasiyyahBuilderTry() {
                     />
                     {isAr ? 'الموصى له من الورثة الشرعيين؟' : 'Is beneficiary a Quranic heir?'}
                   </label>
+                </div>
+              ))}
+            </div>
+
+            {/* Debts & Obligations Editor */}
+            <div className="space-y-2.5 rounded-2xl border border-line/80 bg-surface p-4">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow text-muted">{isAr ? 'الديون والحقوق' : 'Debts & Obligations'}</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setState((p) => ({
+                      ...p,
+                      debts: [
+                        ...p.debts,
+                        {
+                          id: `d-${Date.now()}`,
+                          creditor: isAr ? 'دائن / حق' : 'Creditor',
+                          amount: 0,
+                          category: 'debt',
+                          note: '',
+                        },
+                      ],
+                    }))
+                  }
+                  className="cursor-pointer rounded-lg border border-accent/40 px-2 py-0.5 text-[11px] font-semibold text-accent"
+                >
+                  {isAr ? '+ دين' : '+ Add'}
+                </button>
+              </div>
+              {state.debts.map((d) => (
+                <div key={d.id} className="space-y-1.5 rounded-xl border border-line bg-paper p-2.5 text-xs">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={d.creditor}
+                      onChange={(e) =>
+                        setState((p) => ({
+                          ...p,
+                          debts: p.debts.map((x) =>
+                            x.id === d.id ? { ...x, creditor: e.target.value } : x,
+                          ),
+                        }))
+                      }
+                      className="min-w-0 flex-1 rounded-lg border border-line px-2 py-1 text-xs text-ink"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((p) => ({ ...p, debts: p.debts.filter((x) => x.id !== d.id) }))
+                      }
+                      aria-label={isAr ? 'حذف الدين' : 'Remove debt'}
+                      className="cursor-pointer rounded-lg border border-line px-2 py-1 text-[11px] text-muted hover:text-ink"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      value={d.amount}
+                      onChange={(e) =>
+                        setState((p) => ({
+                          ...p,
+                          debts: p.debts.map((x) =>
+                            x.id === d.id ? { ...x, amount: Number(e.target.value) || 0 } : x,
+                          ),
+                        }))
+                      }
+                      className="rounded-lg border border-line px-2 py-1 text-xs text-ink"
+                    />
+                    <select
+                      value={d.category}
+                      onChange={(e) =>
+                        setState((p) => ({
+                          ...p,
+                          debts: p.debts.map((x) =>
+                            x.id === d.id
+                              ? { ...x, category: e.target.value as 'debt' | 'mahr' | 'zakat' | 'amanah' }
+                              : x,
+                          ),
+                        }))
+                      }
+                      className="rounded-lg border border-line px-2 py-1 text-xs text-ink"
+                    >
+                      <option value="debt">{isAr ? 'دين' : 'Debt'}</option>
+                      <option value="zakat">{isAr ? 'زكاة' : 'Zakat'}</option>
+                      <option value="mahr">{isAr ? 'مهر مؤخر' : 'Mahr'}</option>
+                      <option value="amanah">{isAr ? 'أمانة' : 'Amanah'}</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Executor, Witnesses & Personal Message */}
+            <div className="space-y-2 rounded-2xl border border-line/80 bg-surface p-4 text-xs">
+              <p className="eyebrow text-muted">{isAr ? 'الوصي والشهود وكلمة الموصي' : 'Executor, Witnesses & Message'}</p>
+              <input
+                type="text"
+                value={state.executorName}
+                onChange={(e) => setState((p) => ({ ...p, executorName: e.target.value }))}
+                placeholder={isAr ? 'اسم الوصي المختار...' : 'Executor name...'}
+                className="w-full rounded-xl border border-line bg-paper px-2.5 py-1.5 text-xs text-ink"
+              />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={state.witness1}
+                  onChange={(e) => setState((p) => ({ ...p, witness1: e.target.value }))}
+                  placeholder={isAr ? 'الشاهد الأول' : 'Witness 1'}
+                  className="w-full rounded-xl border border-line bg-paper px-2.5 py-1.5 text-xs text-ink"
+                />
+                <input
+                  type="text"
+                  value={state.witness2}
+                  onChange={(e) => setState((p) => ({ ...p, witness2: e.target.value }))}
+                  placeholder={isAr ? 'الشاهد الثاني' : 'Witness 2'}
+                  className="w-full rounded-xl border border-line bg-paper px-2.5 py-1.5 text-xs text-ink"
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={state.personalMessage}
+                onChange={(e) => setState((p) => ({ ...p, personalMessage: e.target.value }))}
+                placeholder={isAr ? 'كلمة الموصي لأهله...' : 'Personal advice to family...'}
+                className="w-full rounded-xl border border-line bg-paper p-2 text-xs text-ink"
+              />
+            </div>
+
+            {/* Confidential Digital Assets Editor */}
+            <div className="space-y-2 rounded-2xl border border-line/80 bg-surface p-4 text-xs">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow text-muted">{isAr ? 'ملحق الأمانات الرقمية' : 'Digital Legacy Annex'}</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setState((p) => ({
+                      ...p,
+                      digitalAssets: [
+                        ...p.digitalAssets,
+                        {
+                          id: `a-${Date.now()}`,
+                          label: isAr ? 'حساب أو وثيقة' : 'Account / Asset',
+                          custodianHint: '',
+                          instruction: '',
+                        },
+                      ],
+                    }))
+                  }
+                  className="cursor-pointer rounded-lg border border-accent/40 px-2 py-0.5 text-[11px] font-semibold text-accent"
+                >
+                  {isAr ? '+ أمانة' : '+ Add'}
+                </button>
+              </div>
+              {state.digitalAssets.map((a) => (
+                <div key={a.id} className="space-y-1.5 rounded-xl border border-line bg-paper p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={a.label}
+                      onChange={(e) =>
+                        setState((p) => ({
+                          ...p,
+                          digitalAssets: p.digitalAssets.map((x) =>
+                            x.id === a.id ? { ...x, label: e.target.value } : x,
+                          ),
+                        }))
+                      }
+                      className="min-w-0 flex-1 rounded-lg border border-line px-2 py-1 text-xs font-semibold text-ink"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((p) => ({
+                          ...p,
+                          digitalAssets: p.digitalAssets.filter((x) => x.id !== a.id),
+                        }))
+                      }
+                      aria-label={isAr ? 'حذف الأمانة' : 'Remove asset'}
+                      className="cursor-pointer rounded-lg border border-line px-2 py-1 text-[11px] text-muted hover:text-ink"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={a.custodianHint}
+                    onChange={(e) =>
+                      setState((p) => ({
+                        ...p,
+                        digitalAssets: p.digitalAssets.map((x) =>
+                          x.id === a.id ? { ...x, custodianHint: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder={isAr ? 'مكان الحفظ (بلا كلمات مرور)...' : 'Location hint (no passwords)...'}
+                    className="w-full rounded-lg border border-line px-2 py-1 text-xs text-ink"
+                  />
+                  <input
+                    type="text"
+                    value={a.instruction}
+                    onChange={(e) =>
+                      setState((p) => ({
+                        ...p,
+                        digitalAssets: p.digitalAssets.map((x) =>
+                          x.id === a.id ? { ...x, instruction: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder={isAr ? 'التعليمات المطلوبة...' : 'Instructions...'}
+                    className="w-full rounded-lg border border-line px-2 py-1 text-xs text-ink"
+                  />
                 </div>
               ))}
             </div>

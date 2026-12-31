@@ -132,11 +132,11 @@ export function renderMosqueSlideCanvas(
 
   // Mosque Name
   ctx.fillStyle = palette.accent
-  ctx.font = '700 54px "IBM Plex Sans Arabic", system-ui, sans-serif'
+  ctx.font = '700 54px "Thmanyah Sans", system-ui, sans-serif'
   ctx.fillText(state.mosqueName, W / 2, padY + 95)
 
   ctx.fillStyle = palette.muted
-  ctx.font = '500 30px "IBM Plex Sans Arabic", system-ui, sans-serif'
+  ctx.font = '500 30px "Thmanyah Sans", system-ui, sans-serif'
   ctx.fillText(`${state.subtitle}  ·  ${state.dateLine}`, W / 2, padY + 148)
 
   if (state.template === 'iqamah') {
@@ -154,19 +154,19 @@ export function renderMosqueSlideCanvas(
       ctx.strokeRect(boxX, y, boxW, rowH)
 
       ctx.fillStyle = palette.fg
-      ctx.font = '700 44px "IBM Plex Sans Arabic", system-ui, sans-serif'
+      ctx.font = '700 44px "Thmanyah Sans", system-ui, sans-serif'
       ctx.textAlign = locale === 'ar' ? 'right' : 'left'
       const nameX = locale === 'ar' ? boxX + boxW - 44 : boxX + 44
       ctx.fillText(locale === 'ar' ? row.prayerAr : row.prayerEn, nameX, y + 68)
 
       ctx.textAlign = 'center'
       ctx.fillStyle = palette.muted
-      ctx.font = '600 36px "IBM Plex Sans Arabic", system-ui, sans-serif'
+      ctx.font = '600 36px "Thmanyah Sans", system-ui, sans-serif'
       const adhanLabel = locale === 'ar' ? `الأذان ${formatDigits(row.adhan, digits)}` : `Adhan ${row.adhan}`
       ctx.fillText(adhanLabel, W / 2, y + 66)
 
       ctx.fillStyle = palette.accent
-      ctx.font = '700 44px "IBM Plex Sans Arabic", system-ui, sans-serif'
+      ctx.font = '700 44px "Thmanyah Sans", system-ui, sans-serif'
       ctx.textAlign = locale === 'ar' ? 'left' : 'right'
       const iqamahX = locale === 'ar' ? boxX + 44 : boxX + boxW - 44
       const iqLabel = locale === 'ar' ? `الإقامة ${formatDigits(row.iqamah, digits)}` : `Iqamah ${row.iqamah}`
@@ -175,11 +175,11 @@ export function renderMosqueSlideCanvas(
   } else {
     // Lecture / Jumuah / General notice
     ctx.fillStyle = palette.fg
-    ctx.font = '700 62px "IBM Plex Sans Arabic", system-ui, sans-serif'
+    ctx.font = '700 62px "Thmanyah Sans", system-ui, sans-serif'
     ctx.fillText(state.headline.slice(0, 52), W / 2, padY + 320)
 
     ctx.fillStyle = palette.muted
-    ctx.font = '500 40px "IBM Plex Sans Arabic", system-ui, sans-serif'
+    ctx.font = '500 40px "Thmanyah Sans", system-ui, sans-serif'
     const words = state.body.split(/\s+/)
     const lines: string[] = []
     let cur = ''
@@ -199,6 +199,6 @@ export function renderMosqueSlideCanvas(
   // Footer note
   ctx.textAlign = 'center'
   ctx.fillStyle = palette.muted
-  ctx.font = '500 26px "IBM Plex Sans Arabic", system-ui, sans-serif'
+  ctx.font = '500 26px "Thmanyah Sans", system-ui, sans-serif'
   ctx.fillText(state.speakerOrNote.slice(0, 85), W / 2, H - padY - 40)
 }
