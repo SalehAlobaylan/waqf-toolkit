@@ -138,6 +138,9 @@ describe('tool catalog invariants', () => {
       'mosque-publisher': 'src/tools/mosque-publisher/mosque-publisher-try.tsx',
       'khutbah-studio': 'src/tools/khutbah-studio/khutbah-studio-try.tsx',
       'murajaah-planner': 'src/tools/murajaah-planner/murajaah-planner-try.tsx',
+      'wasiyyah-builder': 'src/tools/wasiyyah-builder/wasiyyah-builder-try.tsx',
+      'faraid-explainer': 'src/tools/faraid-explainer/faraid-explainer-try.tsx',
+      'purification-ledger': 'src/tools/purification-ledger/purification-ledger-try.tsx',
     }
     for (const [slug, file] of Object.entries(files)) {
       const source = readFileSync(file, 'utf-8')

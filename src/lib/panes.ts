@@ -125,4 +125,19 @@ export const TOOL_LAYOUTS: Record<string, ToolLayout> = {
     panes: ['stage', 'panel'],
     dir: 'murajaah-planner',
   },
+  'wasiyyah-builder': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'wasiyyah-builder',
+  },
+  'faraid-explainer': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'faraid-explainer',
+  },
+  'purification-ledger': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'purification-ledger',
+  },
 }
