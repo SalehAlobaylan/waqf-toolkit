@@ -60,11 +60,15 @@ function julianDay(date: Date): number {
   return Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (M + 1)) + d + B - 1524.5
 }
 
+function normalizeDeg(deg: number): number {
+  return ((deg % 360) + 360) % 360
+}
+
 function sunPosition(jd: number): { declination: number; equationMinutes: number } {
   const D = jd - 2451545.0
-  const g = (357.529 + 0.98560028 * D) % 360
-  const q = (280.459 + 0.98564736 * D) % 360
-  const L = (q + 1.915 * degSin(g) + 0.02 * degSin(2 * g)) % 360
+  const g = normalizeDeg(357.529 + 0.98560028 * D)
+  const q = normalizeDeg(280.459 + 0.98564736 * D)
+  const L = normalizeDeg(q + 1.915 * degSin(g) + 0.02 * degSin(2 * g))
   const e = 23.439 - 0.00000036 * D
   const declination = degAsin(degSin(e) * degSin(L))
   let RA = degAtan2(degCos(e) * degSin(L), degCos(L)) / 15
@@ -96,7 +100,7 @@ function midDay(longitude: number, equationMinutes: number, tzOffsetMinutes: num
 
 function getTimezoneOffsetMinutes(date: Date, timeZone: string): number | null {
   try {
-    void new Intl.DateTimeFormat('en-US', {
+    const parts = new Intl.DateTimeFormat('en-US', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
@@ -105,30 +109,19 @@ function getTimezoneOffsetMinutes(date: Date, timeZone: string): number | null {
       minute: '2-digit',
       second: '2-digit',
       hour12: false,
-      timeZoneName: 'shortOffset',
-    }).format(date)
-    // Try to parse offset from part; fallback via time conversion.
-    // More robust: compute difference between UTC and TZ wall time.
-    const tzDateStr = new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-      hour12: false,
-    }).format(date)
-    // tzDateStr like "2026-03-15, 12:00:00"
-    const isoLike = tzDateStr.replace(', ', 'T')
-    const tzAsUTC = Date.parse(`${isoLike}Z`)
-    const utcMs = date.getTime()
-    // tzAsUTC is the wall time interpreted as UTC; difference gives offset.
-    // But Date.parse interprets as UTC, so offset = (tzAsUTC - utcMs) ??? invert?
-    // Example: date UTC 12:00, Riyadh wall 15:00, tzAsUTC = 15:00 UTC, utcMs=12:00 => diff 180 min positive east.
-    const offset = (tzAsUTC - utcMs) / 60000
-    // Round to nearest minute, handle DST correctly per instant.
-    // Intl may give fractional offsets (e.g. 330), keep.
-    if (!Number.isFinite(offset)) return null
-    // Clamp to valid range ±14h
-    if (Math.abs(offset) > 14 * 60) return null
-    // Round to 15-min increments to avoid floating errors
+    }).formatToParts(date)
+    const get = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(parts.find((p) => p.type === type)?.value)
+    const year = get('year')
+    const month = get('month')
+    const day = get('day')
+    const hour = get('hour') % 24
+    const minute = get('minute')
+    const second = get('second')
+    if (![year, month, day, hour, minute, second].every(Number.isFinite)) return null
+    const tzAsUTC = Date.UTC(year, month - 1, day, hour, minute, second)
+    const offset = (tzAsUTC - date.getTime()) / 60000
+    if (!Number.isFinite(offset) || Math.abs(offset) > 14 * 60) return null
     return Math.round(offset)
   } catch {
     return null
@@ -256,14 +249,13 @@ export function calculatePrayerTimes(input: PrayerTimesInput): PrayerTimesResult
   if (fajrHA !== null) {
     fajrTime = transit - fajrHA
   } else if (sunriseTime !== null && sunsetTime !== null) {
-    // middle-of-night fallback
     const night = 24 - (sunsetTime - sunriseTime)
-    if (highLatRule === 'middle-of-night') {
-      fajrTime = sunriseTime - night / 2
-    } else if (highLatRule === 'one-seventh') {
+    if (highLatRule === 'one-seventh') {
       fajrTime = sunriseTime - night / 7
+    } else if (highLatRule === 'angle-based') {
+      fajrTime = sunriseTime - night * (fajrAngle / 60)
     } else {
-      fajrTime = sunriseTime - night / 2 // angle-based fallback same for MVP
+      fajrTime = sunriseTime - night / 2
     }
   } else {
     return { ok: false, reason: 'polar-unresolved' }
@@ -274,8 +266,8 @@ export function calculatePrayerTimes(input: PrayerTimesInput): PrayerTimesResult
       ishaTime = transit + ishaHA
     } else if (sunriseTime !== null && sunsetTime !== null) {
       const night = 24 - (sunsetTime - sunriseTime)
-      if (highLatRule === 'middle-of-night') ishaTime = sunsetTime + night / 2
-      else if (highLatRule === 'one-seventh') ishaTime = sunsetTime + night / 7
+      if (highLatRule === 'one-seventh') ishaTime = sunsetTime + night / 7
+      else if (highLatRule === 'angle-based') ishaTime = sunsetTime + night * (ishaAngle / 60)
       else ishaTime = sunsetTime + night / 2
     } else {
       return { ok: false, reason: 'polar-unresolved' }

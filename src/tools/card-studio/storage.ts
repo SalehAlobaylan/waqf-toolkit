@@ -84,7 +84,7 @@ export function sanitizeBlocks(raw: unknown): CardBlock[] {
       const surah = int(b.surah, 1, 114)
       const ayahStart = int(b.ayahStart, 1, 286)
       const ayahEnd = int(b.ayahEnd, 1, 286)
-      if (surah === null || ayahStart === null || ayahEnd === null) continue
+      if (surah === null || ayahStart === null || ayahEnd === null || ayahStart > ayahEnd) continue
       out.push({ id, kind: 'ayah', surah, ayahStart, ayahEnd })
     } else if (b.kind === 'dua') {
       const duaId = str(b.duaId, 64)
@@ -120,6 +120,7 @@ export function useCardStudioProject() {
     historyFrom({ blocks: [], style: DEFAULT_STYLE }),
   )
   const [autosave, setAutosave] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
     try {
@@ -131,35 +132,33 @@ export function useCardStudioProject() {
       if (localStorage.getItem(AUTOSAVE_KEY) === '1') {
         setAutosave(true)
         const stored = readJSON<unknown>(PROJECT_KEY)
-        if (stored) {
-          const record = stored as { blocks?: unknown; style?: unknown }
+        const legacy = stored ? null : readJSON<unknown>(LEGACY_DRAFT_KEY)
+        const raw = stored ?? legacy
+        if (raw) {
+          const record = raw as { blocks?: unknown; style?: unknown }
+          const nextStyle = sanitizeStyle(record.style)
+          setStyleState(nextStyle)
           dispatch({
             type: 'replace',
-            doc: { blocks: sanitizeBlocks(record.blocks), style: sanitizeStyle(record.style) },
+            doc: { blocks: sanitizeBlocks(record.blocks), style: nextStyle },
           })
-        } else {
-          // One-time migration from the V1 draft key.
-          const legacy = readJSON<unknown>(LEGACY_DRAFT_KEY)
-          if (legacy) {
-            const record = legacy as { blocks?: unknown; style?: unknown }
-            dispatch({
-              type: 'replace',
-              doc: { blocks: sanitizeBlocks(record.blocks), style: sanitizeStyle(record.style) },
-            })
-          }
         }
       }
     } catch {
       // ignore — private mode stays in-memory
+    } finally {
+      setHydrated(true)
     }
   }, [])
 
   // Prefs always persist; the document only behind the opt-in.
   useEffect(() => {
+    if (!hydrated) return
     writeJSON(PREFS_KEY, style)
-  }, [style])
+  }, [hydrated, style])
 
   useEffect(() => {
+    if (!hydrated) return
     try {
       localStorage.setItem(AUTOSAVE_KEY, autosave ? '1' : '0')
     } catch {
@@ -167,7 +166,7 @@ export function useCardStudioProject() {
     }
     if (!autosave) return
     writeJSON(PROJECT_KEY, { blocks: state.present.blocks, style: state.present.style })
-  }, [autosave, state])
+  }, [hydrated, autosave, state])
 
   const setStyle = useCallback((next: CardStyle) => {
     setStyleState(next)

@@ -106,6 +106,7 @@ function sanitizeCustom(raw: unknown): CustomDhikr[] {
  */
 export function useAdhkarVault() {
   const [autosave, setAutosave] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
   const [counts, setCounts] = useState<Counts>({})
   const [custom, setCustom] = useState<CustomDhikr[]>([])
   const [prefs, setPrefs] = useState<AdhkarPrefs>(DEFAULT_PREFS)
@@ -141,16 +142,20 @@ export function useAdhkarVault() {
       }
     } catch {
       // ignore — private mode stays in-memory
+    } finally {
+      setHydrated(true)
     }
   }, [])
 
   // Prefs persist (display only, like Hijri variant/numbering).
   useEffect(() => {
+    if (!hydrated) return
     writeJSON(PREFS_KEY, prefs)
-  }, [prefs])
+  }, [hydrated, prefs])
 
   // Progress + custom persist only behind the opt-in.
   useEffect(() => {
+    if (!hydrated) return
     try {
       localStorage.setItem(AUTOSAVE_KEY, autosave ? '1' : '0')
     } catch {
@@ -159,7 +164,7 @@ export function useAdhkarVault() {
     if (!autosave) return
     writeJSON(PROGRESS_KEY, { day: dayKeyFromMs(Date.now()), counts } satisfies StoredProgress)
     writeJSON(CUSTOM_KEY, custom)
-  }, [autosave, counts, custom])
+  }, [hydrated, autosave, counts, custom])
 
   const setCount = useCallback((id: string, next: number) => {
     setCounts((prev) => {

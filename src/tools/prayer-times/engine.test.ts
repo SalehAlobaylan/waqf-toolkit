@@ -162,4 +162,37 @@ describe('calculatePrayerTimes', () => {
     expect(r.meta.method.id).toBe('egyptian')
     expect(r.meta.timeZone).toBe('Europe/London')
   })
+
+  it('handles pre-2000 dates with proper solar normalization', () => {
+    const r = calculatePrayerTimes({
+      latitude: 24.7136,
+      longitude: 46.6753,
+      date: new Date(1995, 2, 15),
+      timeZone: 'Asia/Riyadh',
+      methodId: 'muslim-world-league',
+      asrJuristic: 'standard',
+      highLatRule: 'middle-of-night',
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(timeToMinutes(r.times.fajr)).toBeLessThan(timeToMinutes(r.times.sunrise))
+    expect(timeToMinutes(r.times.dhuhr)).toBeGreaterThanOrEqual(11 * 60 + 45)
+    expect(timeToMinutes(r.times.dhuhr)).toBeLessThanOrEqual(12 * 60 + 30)
+  })
+
+  it('differentiates angle-based from middle-of-night in high-latitude summer', () => {
+    const base = {
+      latitude: 51.5,
+      longitude: -0.12,
+      date: new Date(2026, 5, 21),
+      timeZone: 'Europe/London',
+      methodId: 'muslim-world-league' as const,
+      asrJuristic: 'standard' as const,
+    }
+    const mid = calculatePrayerTimes({ ...base, highLatRule: 'middle-of-night' })
+    const angle = calculatePrayerTimes({ ...base, highLatRule: 'angle-based' })
+    expect(mid.ok && angle.ok).toBe(true)
+    if (!mid.ok || !angle.ok) return
+    expect(angle.times.fajr).not.toBe(mid.times.fajr)
+  })
 })
