@@ -131,6 +131,11 @@ export function useAdhkarVault() {
           printSources: p.printSources === false ? false : true,
           printPaper: p.printPaper === 'a5' ? 'a5' : 'a4',
         })
+      } else {
+        const hour = new Date().getHours()
+        if (hour >= 15 || hour < 3) {
+          setPrefs((prev) => ({ ...prev, filter: 'evening' }))
+        }
       }
       if (localStorage.getItem(AUTOSAVE_KEY) === '1') {
         setAutosave(true)
