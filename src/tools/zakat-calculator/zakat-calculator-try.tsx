@@ -351,7 +351,8 @@ export default function ZakatCalculatorTry() {
               </p>
             )}
           </ToolHeroBody>
-          <div className="border-y border-line/60 bg-surface/30">
+          {/* Desktop: full breakdown table inline; Mobile: collapsible so Cash/Gold inputs sit above the fold */}
+          <div className="hidden border-y border-line/60 bg-surface/30 lg:block">
             <table className="w-full text-xs" data-testid="table-zakat-lines">
               <thead>
                 <tr className="border-b border-line/40 text-start text-muted">
@@ -378,13 +379,46 @@ export default function ZakatCalculatorTry() {
               </tbody>
             </table>
           </div>
-          <ToolHeroMeta>
-            <span dir="ltr">
-              {result.nisabBasis} • {result.meta.methodologyVersion} • {result.meta.valuationDateISO}
-            </span>
-            {' — '}
-            {t.zakat.disclaimer}
-          </ToolHeroMeta>
+          <details className="group border-y border-line/60 bg-surface/30 lg:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-semibold text-muted">
+              <span>{t.zakat.breakdownTitle}</span>
+              <span className="flex items-center gap-2 font-mono-ui text-[11px] font-normal" dir="ltr">
+                <span>{formatCurrency(result.zakatableBase, result.meta.currency, locale)}</span>
+                <span className="transition-transform group-open:rotate-180">⌄</span>
+              </span>
+            </summary>
+            <table className="w-full border-t border-line/40 text-xs">
+              <tbody>
+                {result.lines.map((line) => (
+                  <tr key={line.id} className="border-b border-line/20 last:border-0">
+                    <td className="px-4 py-2 text-ink">{locale === 'ar' ? line.labelAr : line.label}</td>
+                    <td className="px-4 py-2 text-end font-mono-ui font-medium" dir="ltr">
+                      {formatCurrency(line.value.replace('-', ''), result.meta.currency, locale)}
+                      {line.value.startsWith('-') ? ' −' : ''}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="bg-accent-soft/30 font-semibold">
+                  <td className="px-4 py-2.5 text-start">{t.zakat.zakatableBase}</td>
+                  <td className="px-4 py-2.5 text-end font-mono-ui" dir="ltr">
+                    {formatCurrency(result.zakatableBase, result.meta.currency, locale)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p className="border-t border-line/40 px-4 py-2.5 text-[11px] leading-4 text-muted">
+              {t.zakat.disclaimer}
+            </p>
+          </details>
+          <div className="hidden lg:block">
+            <ToolHeroMeta>
+              <span dir="ltr">
+                {result.nisabBasis} • {result.meta.methodologyVersion} • {result.meta.valuationDateISO}
+              </span>
+              {' — '}
+              {t.zakat.disclaimer}
+            </ToolHeroMeta>
+          </div>
           <ToolHeroActions>
             <Button variant="primary" onClick={handleCopySummary} className="px-4! py-2! text-xs" data-testid="button-zakat-copy-summary">
               {copied === 'summary' ? `✓ ${t.zakat.copied}` : t.zakat.copySummary}
