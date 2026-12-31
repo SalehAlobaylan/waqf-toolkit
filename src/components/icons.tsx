@@ -252,3 +252,70 @@ export function InfoIcon({ className }: IconProps) {
     </Icon>
   )
 }
+
+export function CompassIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </Icon>
+  )
+}
+
+export function SunHorizonIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 4v2" />
+      <path d="m4.93 10.93 1.41 1.41" />
+      <path d="M2 18h20" />
+      <path d="m19.07 10.93-1.41 1.41" />
+      <path d="M16 18a4 4 0 0 0-8 0" />
+      <path d="M6 21h12" />
+    </Icon>
+  )
+}
+
+export function CalendarCrescentIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect width="18" height="16" x="3" y="5" rx="2" />
+      <path d="M8 3v4" />
+      <path d="M16 3v4" />
+      <path d="M3 10h18" />
+      <path d="M14.2 13.3a2.7 2.7 0 1 1-3.5 3.5 2.2 2.2 0 0 0 3.5-3.5Z" />
+    </Icon>
+  )
+}
+
+export function ScaleIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3v18" />
+      <path d="M5 7h14" />
+      <path d="M8 21h8" />
+      <path d="m5 7-2.5 6a3 3 0 0 0 5 0L5 7Z" />
+      <path d="m19 7-2.5 6a3 3 0 0 0 5 0L19 7Z" />
+    </Icon>
+  )
+}
+
+export function BookOpenIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+      <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+    </Icon>
+  )
+}
+
+export function CardFrameIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect width="16" height="20" x="4" y="2" rx="2.5" />
+      <path d="M8 7h8" />
+      <path d="M8 11h8" />
+      <path d="M10 15h4" />
+    </Icon>
+  )
+}
+
