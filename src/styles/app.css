@@ -227,6 +227,8 @@
     'Bricolage Grotesque', 'Thmanyah Display', ui-sans-serif, system-ui,
     sans-serif;
   --font-mono-ui: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-quran: 'Amiri', 'Thmanyah Display', Georgia, serif;
+  --font-arabic: 'Amiri', 'Thmanyah Display', Georgia, serif;
 
   /* Depth */
   --shadow-card: 0 12px 30px hsl(160 25% 20% / 0.06);

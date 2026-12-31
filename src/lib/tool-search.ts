@@ -18,6 +18,30 @@ const TOOL_KEYWORDS: Record<string, string> = {
     'adhkar azkar morning evening dua tasbih dhikr hisn muslim أذكار اذكار الصباح المساء تسبيح دعاء حصن المسلم ورد',
   'card-studio':
     'card studio ayah quran quote dua poster design export image بطاقة بطاقات استوديو آية اية قرآن دعاء اقتباس تصميم صورة',
+  'quran-verifier':
+    'quran verifier audit uthmani tanzil spellcheck verse citation تدقيق مدقق آيات ايات مصحف عثماني تخريج تصحيح قرآن',
+  'citation-studio':
+    'hadith citation source provenance sahih bukhari muslim scholar quote توثيق تخريج حديث اقتباس عالم صحيح بخاري مسلم درجة',
+  'family-khatmah':
+    'family khatmah group 30 juz whatsapp sheet tracker ختمة ختمه عائلة عائلية قروب اجزاء أجزاء توزيع',
+  'mosque-publisher':
+    'mosque tv screen iqamah board notice signage lecture jumuah مسجد جامع شاشة إقامة اقامة إعلان اعلان درس جمعة',
+  'khutbah-studio':
+    'khutbah sermon friday imam pulpit timer speaking wpm خطبة خطبه جمعة منبر خطيب مؤقت توقيت إلقاء',
+  'murajaah-planner':
+    'hifz murajaah memorization review husun khamsah schedule ics حفظ مراجعة مراجعة الحصون الخمسة ورد جدول تقويم',
+  'wasiyyah-builder':
+    'wasiyyah will testament estate amanah bequest najiz encrypted وصية وصيه أمانة امانة تركة دين ثلث ناجز مشفر',
+  'faraid-explainer':
+    'faraid inheritance mirath estate shares awl radd quranic heirs مواريث ميراث فرائض ورثة عول رد تركة قسمة',
+  'purification-ledger':
+    'purification cleansing stocks halal dividend aaoifi tadawul csv تطهير أسهم اسهم أرباح ارباح توزيعات أيوفي شرعية محفظة',
+  'khatmah-blueprint':
+    'khatmah blueprint ramadan 604 pages madani mushaf schedule ics خطة ختمة ختمه رمضان مصحف المدينة صفحات جدول ورد',
+  'traveler-companion':
+    'traveler fiqh safar qasr jam shortening combining distance dua مسافر سفر قصر جمع رخصة مسافة مذاهب دعاء السفر',
+  'ibadah-printables':
+    'wudu salah kids revert printable poster flashcards rakat aniconic وضوء صلاة أطفال اطفال مهتدين مطبوعات ملصق بطاقات ركعات',
 }
 
 /** Normalize Arabic and Latin text for forgiving light search. */
