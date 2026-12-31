@@ -106,7 +106,7 @@ const AMPM_STYLE_KEY = 'waqf-prayer-ampm-style'
 function methodForTimezone(tz: string): string | null {
   if (tz === 'Asia/Qatar') return 'qatar'
   if (tz === 'Asia/Kuwait') return 'kuwait'
-  if (tz === 'Asia/Riyadh' || tz === 'Asia/Dubai' || tz === 'Asia/Muscat' || tz.startsWith('Asia/Riyadh')) {
+  if (tz === 'Asia/Riyadh' || tz === 'Asia/Dubai' || tz === 'Asia/Muscat') {
     return 'umm-al-qura'
   }
   if (tz === 'Africa/Cairo') return 'egyptian'
@@ -411,6 +411,7 @@ export default function PrayerTimesTry() {
     else if (city.country === 'KW') setMethodId('kuwait')
     else if (city.country === 'SA' || city.country === 'AE') setMethodId('umm-al-qura')
     else if (city.country === 'EG') setMethodId('egyptian')
+    else if (city.country === 'PK') setMethodId('muslim-world-league')
     else setMethodId(DEFAULT_METHOD_ID)
     setAsr(DEFAULT_ASR)
     pushRecent(id)
@@ -748,12 +749,12 @@ export default function PrayerTimesTry() {
                 </div>
               </div>
             )}
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+            <div className="mt-2 flex flex-wrap gap-2 pb-1">
               <button
                 type="button"
                 onClick={handleUseLocation}
                 disabled={locating}
-                className={`shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${cityId === 'custom' && lat === '' ? 'bg-accent text-paper border-accent' : 'border-line bg-surface hover:border-accent/40 hover:text-accent'}`}
+                className={`shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${cityId === 'custom' && lat !== '' && lon !== '' ? 'bg-accent text-paper border-accent' : 'border-line bg-surface hover:border-accent/40 hover:text-accent'}`}
                 data-testid="button-city-my-location"
               >
                 {locating ? t.prayerTimes.locating : `📍 ${t.prayerTimes.useMyLocationShort}`}

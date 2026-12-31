@@ -10,6 +10,7 @@ import { GITHUB_REPO_URL } from '@/components/site-chrome'
 import { StatusStrip, ToolAbout, ToolRelated } from '@/components/tool-app'
 import { useSavedTools } from '@/lib/saved-tools'
 import { ArrowRightIcon } from '@/components/icons'
+import { SITE_URL } from '@/lib/site'
 import { GithubIcon } from '@/components/github-icon'
 
 /**
@@ -31,17 +32,24 @@ export const Route = createFileRoute('/$locale/tools/$slug')({
     const tool = getTool(params.slug)
     const locale: Locale = params.locale === 'ar' ? 'ar' : 'en'
     const text = tool ? localizedTool(tool, locale) : undefined
+    const pageTitle = text
+      ? locale === 'ar'
+        ? `${text.name} — صندوق وقف`
+        : `${text.name} — Waqf Toolkit`
+      : 'Waqf Toolkit'
+    const pageUrl = `${SITE_URL}/${locale}/tools/${params.slug}`
     return {
       meta: [
-        {
-          title: text
-            ? locale === 'ar'
-              ? `${text.name} — صندوق وقف`
-              : `${text.name} — Waqf Toolkit`
-            : 'Waqf Toolkit',
-        },
+        { title: pageTitle },
+        { property: 'og:title', content: pageTitle },
+        { property: 'og:url', content: pageUrl },
+        { name: 'twitter:title', content: pageTitle },
         ...(text
-          ? [{ name: 'description', content: text.shortDescription }]
+          ? [
+              { name: 'description', content: text.shortDescription },
+              { property: 'og:description', content: text.shortDescription },
+              { name: 'twitter:description', content: text.shortDescription },
+            ]
           : []),
       ],
       links: hreflangLinks(`/tools/${params.slug}`),

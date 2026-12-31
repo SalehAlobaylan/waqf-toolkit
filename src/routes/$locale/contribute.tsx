@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useForm } from '@tanstack/react-form'
 import { useI18n, hreflangLinks } from '@/i18n'
 import { ButtonLink, Eyebrow } from '@/components/ui'
 import { useGoodFirstIssues, REPO_URL } from '@/lib/use-github'
@@ -164,11 +163,6 @@ function GoodFirstIssues() {
   )
 }
 
-type SuggestionValues = {
-  title: string
-  problem: string
-}
-
 function buildIssueUrl(title: string, problem: string): string {
   const params = new URLSearchParams()
   const trimmedTitle = title.trim()
@@ -181,20 +175,12 @@ function buildIssueUrl(title: string, problem: string): string {
 
 function SuggestToolForm() {
   const { locale, t } = useI18n()
+  const [title, setTitle] = useState('')
+  const [problem, setProblem] = useState('')
+  const [touched, setTouched] = useState(false)
   const [issueUrl, setIssueUrl] = useState<string | null>(null)
   const sheen = useSheen<HTMLDivElement>()
-
-  const form = useForm({
-    defaultValues: {
-      title: '',
-      problem: '',
-    } as SuggestionValues,
-    onSubmit: ({ value }) => {
-      const url = buildIssueUrl(value.title, value.problem)
-      setIssueUrl(url)
-      window.open(url, '_blank', 'noopener,noreferrer')
-    },
-  })
+  const problemValid = problem.trim().length > 0
 
   if (issueUrl) {
     return (
@@ -224,7 +210,9 @@ function SuggestToolForm() {
               type="button"
               onClick={() => {
                 setIssueUrl(null)
-                form.reset()
+                setTitle('')
+                setProblem('')
+                setTouched(false)
               }}
               data-testid="button-submit-another"
               className="cursor-pointer text-xs font-semibold text-accent hover:underline"
@@ -257,73 +245,61 @@ function SuggestToolForm() {
         onSubmit={(event) => {
           event.preventDefault()
           event.stopPropagation()
-          void form.handleSubmit()
+          setTouched(true)
+          if (!problemValid) return
+          const url = buildIssueUrl(title, problem)
+          setIssueUrl(url)
+          window.open(url, '_blank', 'noopener,noreferrer')
         }}
       >
-        <form.Field name="title">
-          {(field) => (
-            <label className="grid gap-2 text-xs font-semibold">
-              {t.contribute.fieldEmail}
-              <input
-                type="text"
-                name={field.name}
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-                onBlur={field.handleBlur}
-                placeholder={
-                  locale === 'ar'
-                    ? 'مثلاً: حاسبة المواريث'
-                    : 'e.g. Inheritance share calculator'
-                }
-                className="h-11 rounded-lg border border-line px-3 text-sm font-normal outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/10"
-              />
-            </label>
-          )}
-        </form.Field>
+        <label className="grid gap-2 text-xs font-semibold">
+          {t.contribute.fieldEmail}
+          <input
+            type="text"
+            name="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={
+              locale === 'ar'
+                ? 'مثلاً: حاسبة المواريث'
+                : 'e.g. Inheritance share calculator'
+            }
+            className="h-11 rounded-lg border border-line px-3 text-sm font-normal outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/10"
+          />
+        </label>
 
-        <form.Field
-          name="problem"
-          validators={{
-            onChange: ({ value }) =>
-              value.trim().length > 0 ? undefined : t.contribute.validationProblem,
-          }}
+        <label className="grid gap-2 text-xs font-semibold">
+          {t.contribute.fieldProblem}
+          <textarea
+            required
+            minLength={3}
+            rows={5}
+            name="problem"
+            value={problem}
+            onChange={(event) => {
+              setProblem(event.target.value)
+              if (!touched) setTouched(true)
+            }}
+            onBlur={() => setTouched(true)}
+            placeholder={t.contribute.fieldProblemPlaceholder}
+            className="resize-none rounded-lg border border-line px-3 py-3 text-sm font-normal outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/10"
+          />
+          {touched && !problemValid && (
+            <span className="font-normal text-danger">
+              {t.contribute.validationProblem}
+            </span>
+          )}
+        </label>
+
+        <button
+          type="submit"
+          disabled={!problemValid}
+          data-testid="button-submit-contribution"
+          className="group mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-sm font-semibold text-paper shadow-card transition-all hover:bg-accent-strong hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {(field) => (
-            <label className="grid gap-2 text-xs font-semibold">
-              {t.contribute.fieldProblem}
-              <textarea
-                required
-                minLength={3}
-                rows={5}
-                name={field.name}
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-                onBlur={field.handleBlur}
-                placeholder={t.contribute.fieldProblemPlaceholder}
-                className="resize-none rounded-lg border border-line px-3 py-3 text-sm font-normal outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/10"
-              />
-              {!field.state.meta.isValid && (
-                <span className="font-normal text-danger">
-                  {field.state.meta.errors.join(', ')}
-                </span>
-              )}
-            </label>
-          )}
-        </form.Field>
-
-        <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting]}>
-          {([canSubmit, isSubmitting]) => (
-            <button
-              type="submit"
-              disabled={!canSubmit || isSubmitting}
-              data-testid="button-submit-contribution"
-              className="group mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-sm font-semibold text-paper shadow-card transition-all hover:bg-accent-strong hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {isSubmitting ? t.contribute.submitting : t.contribute.submit}
-              <ArrowRightIcon className="transition-transform group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
-            </button>
-          )}
-        </form.Subscribe>
+          {t.contribute.submit}
+          <ArrowRightIcon className="transition-transform group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
+        </button>
 
         <p className="text-center text-[11px] leading-5 text-muted">
           {t.contribute.suggestBody}

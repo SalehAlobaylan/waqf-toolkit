@@ -178,8 +178,7 @@ export function ToolHeroStats({
             <p className={`relative mt-1 text-[10px] font-bold uppercase tracking-wide ${item.active ? 'text-accent' : 'text-muted'}`}>
               {item.sublabel}
             </p>
-          ) : null}
-          {item.active ? (
+          ) : item.active ? (
             <p className="relative mt-1 text-[10px] font-bold uppercase tracking-wide text-accent">·</p>
           ) : null}
         </div>

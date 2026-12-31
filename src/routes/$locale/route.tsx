@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, Outlet, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Link, notFound, Outlet, useRouterState } from '@tanstack/react-router'
 import { isLocale, getDictionary, I18nProvider } from '@/i18n'
 import { SiteHeader, SiteFooter } from '@/components/site-chrome'
 import { ButtonLink } from '@/components/ui'
@@ -65,12 +65,13 @@ function LocaleNotFound() {
           <p className="mt-4 max-w-md leading-relaxed text-muted">{t.common.notFoundBody}</p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <ButtonLink href={`/${locale}`}>{t.common.goHome}</ButtonLink>
-            <a
-              href={`/${locale}/tools`}
+            <Link
+              to="/$locale/tools"
+              params={{ locale }}
               className="inline-flex items-center rounded-full border border-line bg-surface px-5 py-3.5 text-sm font-medium transition-colors hover:border-accent/40 hover:text-accent"
             >
               {t.directory.title}
-            </a>
+            </Link>
           </div>
         </div>
       </main>
