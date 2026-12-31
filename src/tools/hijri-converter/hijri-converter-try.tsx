@@ -24,6 +24,25 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+function defaultHijriToday(): { year: string; month: string; day: string } {
+  const d = new Date()
+  const r = convertGregorianToHijri({
+    year: d.getFullYear(),
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+    variant: 'islamic-umalqura',
+    timeZone: 'Asia/Riyadh',
+  })
+  if (r.ok) {
+    return {
+      year: String(r.hijri.year),
+      month: String(r.hijri.month),
+      day: String(r.hijri.day),
+    }
+  }
+  return { year: '1447', month: '1', day: '1' }
+}
+
 function parseGregorianISO(s: string): { year: number; month: number; day: number } | null {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return null
@@ -42,13 +61,14 @@ export default function HijriConverterTry() {
   const hijriMonthId = useId()
   const hijriDayId = useId()
 
+  const initialHijri = useMemo(() => defaultHijriToday(), [])
   const [variant, setVariant] = useState<'islamic-umalqura' | 'islamic-civil'>('islamic-umalqura')
   const [timeZone, setTimeZone] = useState('Asia/Riyadh')
   const [numbering, setNumbering] = useState<'latn' | 'arab'>('latn')
   const [gregStr, setGregStr] = useState(todayISO())
-  const [hijriYear, setHijriYear] = useState('1447')
-  const [hijriMonth, setHijriMonth] = useState('9')
-  const [hijriDay, setHijriDay] = useState('26')
+  const [hijriYear, setHijriYear] = useState(initialHijri.year)
+  const [hijriMonth, setHijriMonth] = useState(initialHijri.month)
+  const [hijriDay, setHijriDay] = useState(initialHijri.day)
   const [copied, setCopied] = useState<string | null>(null)
   const [copyFailed, setCopyFailed] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
@@ -351,7 +371,7 @@ export default function HijriConverterTry() {
             <div className="grid gap-5">
               {/* Variant merged into controls — compact, not a separate header */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Variant">
+                <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.hijri.variantLabel}>
                   <button
                     type="button"
                     onClick={() => setVariant('islamic-umalqura')}

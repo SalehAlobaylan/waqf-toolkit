@@ -55,6 +55,24 @@ function fill(template: string | undefined, vars: Record<string, string | number
   return out
 }
 
+/** Localizes dataset citation tokens for Arabic UI without mutating source records. */
+function formatSource(source: string, locale: 'en' | 'ar'): string {
+  if (locale !== 'ar') return source
+  return source
+    .replace(/^Quran 2:255$/i, 'سورة البقرة: 255')
+    .replace(/^Quran\s+/i, 'القرآن الكريم ')
+    .replace(/^Abu Dawud\s+/i, 'أبو داود ')
+    .replace(/^Bukhari\s+/i, 'البخاري ')
+    .replace(/^Muslim\s+/i, 'مسلم ')
+    .replace(/^Tirmidhi\s+/i, 'الترمذي ')
+    .replace(/^Custom$/i, 'مخصص')
+}
+
+function formatHisnRef(hisnRef: string, locale: 'en' | 'ar'): string {
+  if (locale !== 'ar') return hisnRef
+  return hisnRef.replace(/^Hisn ch\.\s*/i, 'حصن المسلم — باب ')
+}
+
 export default function AdhkarTry() {
   const { t, locale } = useI18n()
   const a = t.adhkar
@@ -571,8 +589,8 @@ export default function AdhkarTry() {
               <span className="inline-block h-1.5 w-1.5 rotate-45 bg-accent/60" />
               <span className="h-px flex-1 bg-accent/30" />
             </div>
-            <p className="mt-3 font-mono-ui text-xs leading-5 text-muted" dir="ltr">
-              {featured.source} · {featured.hisnRef} · v{DATASET_VERSION}
+            <p className="mt-3 font-mono-ui text-xs leading-5 text-muted" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+              {formatSource(featured.source, locale)} · {formatHisnRef(featured.hisnRef, locale)} · {fill(a.datasetVersion, { v: DATASET_VERSION })}
             </p>
             <div className="mt-5">
               {featuredDone ? (
@@ -724,7 +742,7 @@ export default function AdhkarTry() {
                       {isCustomDhikr(item) ? ` · ${a.customBadge}` : ''}
                     </span>
                     <span className="block truncate text-xs text-muted">
-                      {item.source} · ×{num(item.target)}
+                      {formatSource(item.source, locale)} · ×{num(item.target)}
                     </span>
                     <span className="mt-1 block h-1 overflow-hidden rounded-full bg-line/60">
                       <span
@@ -1036,9 +1054,9 @@ export default function AdhkarTry() {
       </Workspace.Pane>
 
       {/* Inspector: display settings for the card and the export. */}
-      <Workspace.Pane id="inspector">
+      <Workspace.Pane id="inspector" label={a.displayTitle}>
       {/* Display options */}
-      <details className="rounded-2xl border border-line/70 px-5 py-3 print:hidden">
+      <details open className="rounded-2xl border border-line/70 px-5 py-3 print:hidden">
         <summary className={`cursor-pointer text-xs font-semibold text-muted ${FOCUS_RING} rounded`}>
           {a.displayTitle}
         </summary>

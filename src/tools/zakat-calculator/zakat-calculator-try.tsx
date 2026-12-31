@@ -22,6 +22,8 @@ const selectClasses =
 
 const DRAFT_KEY = 'waqf-zakat-draft'
 const AUTOSAVE_KEY = 'waqf-zakat-autosave'
+const DEFAULT_GOLD_PRICE_SAR = '250'
+const DEFAULT_SILVER_PRICE_SAR = '3'
 
 function todayISO(): string {
   const d = new Date()
@@ -67,32 +69,34 @@ export default function ZakatCalculatorTry() {
   const investmentsId = useId()
   const receivablesId = useId()
   const liabilitiesId = useId()
+  const autosaveId = useId()
 
   const [currency, setCurrency] = useState('SAR')
   const [valuationDate, setValuationDate] = useState(todayISO())
   const [cash, setCash] = useState('')
   const [goldWeight, setGoldWeight] = useState('')
   const [goldKarat, setGoldKarat] = useState('24')
-  const [goldPrice, setGoldPrice] = useState('250')
+  const [goldPrice, setGoldPrice] = useState(DEFAULT_GOLD_PRICE_SAR)
   const [silverWeight, setSilverWeight] = useState('')
-  const [silverKarat, setSilverKarat] = useState('24')
-  const [silverPrice, setSilverPrice] = useState('3')
+  const [silverKarat, setSilverKarat] = useState('999')
+  const [silverPrice, setSilverPrice] = useState(DEFAULT_SILVER_PRICE_SAR)
   const [investments, setInvestments] = useState('')
   const [receivables, setReceivables] = useState('')
   const [liabilities, setLiabilities] = useState('')
   const [nisabBasis, setNisabBasis] = useState<'gold' | 'silver' | 'both'>('gold')
   const [hawlConfirmed, setHawlConfirmed] = useState(false)
-  const [autosave] = useState(true)
+  const [autosave, setAutosave] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const [copyFailed, setCopyFailed] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const copyTimerRef = useRef<number | null>(null)
 
-  // Load draft — by default use local storage (autosave always on)
+  // Opt-in local persistence: only restore when user explicitly enabled saving.
   useEffect(() => {
     try {
-      const a = localStorage.getItem(AUTOSAVE_KEY)
-      const enabled = a !== '0'
+      const enabled = localStorage.getItem(AUTOSAVE_KEY) === '1'
+      setAutosave(enabled)
       const raw = localStorage.getItem(DRAFT_KEY)
       if (enabled && raw) {
         const draft = JSON.parse(raw) as Record<string, string>
@@ -101,10 +105,10 @@ export default function ZakatCalculatorTry() {
         if (draft.cash !== undefined) setCash(draft.cash)
         if (draft.goldWeight !== undefined) setGoldWeight(draft.goldWeight)
         if (draft.goldKarat) setGoldKarat(draft.goldKarat)
-        if (draft.goldPrice) setGoldPrice(draft.goldPrice)
+        if (draft.goldPrice !== undefined) setGoldPrice(draft.goldPrice)
         if (draft.silverWeight !== undefined) setSilverWeight(draft.silverWeight)
         if (draft.silverKarat) setSilverKarat(draft.silverKarat)
-        if (draft.silverPrice) setSilverPrice(draft.silverPrice)
+        if (draft.silverPrice !== undefined) setSilverPrice(draft.silverPrice)
         if (draft.investments !== undefined) setInvestments(draft.investments)
         if (draft.receivables !== undefined) setReceivables(draft.receivables)
         if (draft.liabilities !== undefined) setLiabilities(draft.liabilities)
@@ -117,10 +121,13 @@ export default function ZakatCalculatorTry() {
       }
     } catch {
       // ignore
+    } finally {
+      setHydrated(true)
     }
   }, [])
 
   useEffect(() => {
+    if (!hydrated) return
     try {
       localStorage.setItem(AUTOSAVE_KEY, autosave ? '1' : '0')
       if (!autosave) {
@@ -129,11 +136,11 @@ export default function ZakatCalculatorTry() {
     } catch {
       // ignore
     }
-  }, [autosave])
+  }, [autosave, hydrated])
 
-  // Autosave draft
+  // Autosave draft when opted in
   useEffect(() => {
-    if (!autosave) return
+    if (!hydrated || !autosave) return
     try {
       const draft = {
         currency,
@@ -155,13 +162,24 @@ export default function ZakatCalculatorTry() {
     } catch {
       // ignore
     }
-  }, [autosave, currency, valuationDate, cash, goldWeight, goldKarat, goldPrice, silverWeight, silverKarat, silverPrice, investments, receivables, liabilities, nisabBasis, hawlConfirmed])
+  }, [hydrated, autosave, currency, valuationDate, cash, goldWeight, goldKarat, goldPrice, silverWeight, silverKarat, silverPrice, investments, receivables, liabilities, nisabBasis, hawlConfirmed])
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
     }
   }, [])
+
+  function handleCurrencyChange(nextCurrency: string) {
+    if (nextCurrency !== 'SAR') {
+      if (goldPrice === DEFAULT_GOLD_PRICE_SAR) setGoldPrice('')
+      if (silverPrice === DEFAULT_SILVER_PRICE_SAR) setSilverPrice('')
+    } else {
+      if (goldPrice === '') setGoldPrice(DEFAULT_GOLD_PRICE_SAR)
+      if (silverPrice === '') setSilverPrice(DEFAULT_SILVER_PRICE_SAR)
+    }
+    setCurrency(nextCurrency)
+  }
 
   function clearDraft() {
     try {
@@ -283,8 +301,7 @@ export default function ZakatCalculatorTry() {
           <ToolHeroBody>
             <p className="eyebrow text-muted">{t.zakat.estimatedZakat}</p>
             <p className="mt-1 font-display text-4xl font-semibold tracking-tight" dir="ltr" data-testid="value-zakat-due">
-              {formatCurrency(result.zakatDue, result.meta.currency, locale)}{' '}
-              <span className="text-lg font-medium text-muted">{result.meta.currency}</span>
+              {formatCurrency(result.zakatDue, result.meta.currency, locale)}
             </p>
             <p className="mt-1 text-xs text-muted">
               {t.zakat.rateNote} • {t.zakat.baseShort} {formatCurrency(result.zakatableBase, result.meta.currency, locale)}
@@ -382,13 +399,28 @@ export default function ZakatCalculatorTry() {
           <button
             type="button"
             onClick={clearDraft}
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:border-accent/30 hover:text-accent"
-            data-testid="button-clear-top"
+            className="cursor-pointer rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:border-accent/30 hover:text-accent"
+            data-testid="button-clear"
           >
             {t.zakat.clearDraft}
           </button>
         </div>
-        <p className="mt-2 text-xs leading-4 text-muted">{t.zakat.autosaveNote}</p>
+        <label htmlFor={autosaveId} className="mt-2.5 flex cursor-pointer items-start gap-2.5 text-xs">
+          <input
+            id={autosaveId}
+            type="checkbox"
+            checked={autosave}
+            onChange={(e) => setAutosave(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+            data-testid="checkbox-autosave"
+          />
+          <span className="leading-4">
+            <span className="font-semibold text-ink">{t.zakat.saveOnDevice}</span>{' '}
+            <span className="text-muted">
+              — {autosave ? t.zakat.autosaveNote : t.zakat.autosaveOffNote}
+            </span>
+          </span>
+        </label>
 
         {/* Cash — full width primary */}
         <label htmlFor={cashId} className="mt-4 block">
@@ -437,14 +469,14 @@ export default function ZakatCalculatorTry() {
               </select>
             </label>
             <label htmlFor={goldPriceId} className="block">
-              <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.priceLabel}</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.priceLabel} ({currency})</span>
               <input
                 id={goldPriceId}
                 type="text"
                 inputMode="decimal"
                 value={goldPrice}
                 onChange={(e) => setGoldPrice(sanitizeDecimalInput(e.target.value))}
-                placeholder="250"
+                placeholder={currency === 'SAR' ? DEFAULT_GOLD_PRICE_SAR : ''}
                 className={inputClasses}
                 dir="ltr"
                 enterKeyHint="next"
@@ -452,6 +484,11 @@ export default function ZakatCalculatorTry() {
               />
             </label>
           </div>
+          {currency !== 'SAR' && (
+            <p className="mt-2 text-[11px] leading-4 text-amber-800">
+              {t.zakat.currencyPriceHint.replace('{currency}', currency)}
+            </p>
+          )}
         </div>
 
         {/* Nisab basis — directly under gold, high impact */}
@@ -468,7 +505,7 @@ export default function ZakatCalculatorTry() {
                 }}
                 aria-pressed={nisabBasis === basis}
                 data-testid={`button-nisab-${basis}`}
-                className={`min-h-10 rounded-full border px-5 py-2.5 text-sm font-semibold transition-colors ${nisabBasis === basis ? 'bg-accent text-paper border-accent shadow-sm' : 'border-line bg-surface text-muted hover:border-accent/30'}`}
+                className={`min-h-10 cursor-pointer rounded-full border px-5 py-2.5 text-sm font-semibold transition-colors ${nisabBasis === basis ? 'bg-accent text-paper border-accent shadow-sm' : 'border-line bg-surface text-muted hover:border-accent/30'}`}
               >
                 {basis === 'gold' ? t.zakat.nisabGold : basis === 'silver' ? t.zakat.nisabSilver : t.zakat.nisabBoth}
               </button>
@@ -479,7 +516,7 @@ export default function ZakatCalculatorTry() {
 
         {/* Hawl — gate, directly under nisab */}
         {/* eslint-disable-next-line jsx-a11y/label-has-associated-control -- label wraps checkbox via htmlFor + nesting */}
-        <label htmlFor="zakat-hawl" className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+        <label htmlFor="zakat-hawl" className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
           <input
             id="zakat-hawl"
             type="checkbox"
@@ -499,7 +536,7 @@ export default function ZakatCalculatorTry() {
 
         {/* Inline validation inside primary — not hidden at top */}
         {result && !result.ok && (
-          <div id="error-zakat" className="rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-3" role="alert" data-testid={`status-${result.reason}`}>
+          <div id="error-zakat" className="mt-4 rounded-xl border border-amber-300 bg-amber-50/60 px-4 py-3" role="alert" data-testid={`status-${result.reason}`}>
             <p className="flex items-center gap-2 text-xs font-bold text-amber-900">
               <AlertTriangleIcon className="h-4 w-4" />
               {result.reason === 'price-required' ? t.zakat.priceRequired : t.zakat.invalidInput}
@@ -507,27 +544,7 @@ export default function ZakatCalculatorTry() {
             </p>
           </div>
         )}
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button variant="outline" onClick={clearDraft} className="min-h-9 px-4! py-2.5! text-xs" data-testid="button-clear">
-            {t.zakat.clearDraft}
-          </Button>
-          {!advancedOpen && hasSecondaryValues && (
-            <span className="self-center text-xs text-muted">{t.zakat.extraValuesHint}</span>
-          )}
-          <button
-            type="button"
-            onClick={() => setAdvancedOpen((v) => !v)}
-            className="ms-auto rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-muted hover:border-accent/30"
-            data-testid="button-toggle-advanced"
-            aria-expanded={advancedOpen}
-          >
-            {advancedOpen ? t.zakat.advancedHide : t.zakat.advancedShow}
-          </button>
-        </div>
       </section>
-
-
 
       {/* ADVANCED — collapsed by default, progressive disclosure */}
       <details
@@ -565,21 +582,21 @@ export default function ZakatCalculatorTry() {
               <label htmlFor="silver-karat" className="block">
                 <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.purityLabel}</span>
                 <select id="silver-karat" value={silverKarat} onChange={(e) => setSilverKarat(e.target.value)} className={selectClasses} dir="ltr" data-testid="select-silver-karat">
-                  <option value="24">24k (1)</option>
-                  <option value="22">22k (0.9167)</option>
-                  <option value="21">21k (0.875)</option>
-                  <option value="18">18k (0.75)</option>
+                  <option value="999">999‰ (Fine, 0.999)</option>
+                  <option value="925">925‰ (Sterling, 0.925)</option>
+                  <option value="900">900‰ (0.900)</option>
+                  <option value="800">800‰ (0.800)</option>
                 </select>
               </label>
               <label htmlFor={silverPriceId} className="block">
-                <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.priceLabel}</span>
+                <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.priceLabel} ({currency})</span>
                 <input
                   id={silverPriceId}
                   type="text"
                   inputMode="decimal"
                   value={silverPrice}
                   onChange={(e) => setSilverPrice(sanitizeDecimalInput(e.target.value))}
-                  placeholder="3"
+                  placeholder={currency === 'SAR' ? DEFAULT_SILVER_PRICE_SAR : ''}
                   className={inputClasses}
                   dir="ltr"
                   data-testid="input-silver-price"
@@ -640,7 +657,7 @@ export default function ZakatCalculatorTry() {
               <select
                 id={currencyId}
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
                 className={selectClasses}
                 dir="ltr"
                 data-testid="select-currency"

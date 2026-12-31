@@ -286,7 +286,7 @@ export function calculateZakat(input: ZakatInput): ZakatResult {
     },
     {
       id: 'gold',
-      label: `Gold ${goldWeightDec.toString()}g × ${goldKarat}k (${pureGoldGrams.toFixed(2)}g pure) × ${goldPriceDec.toString()}/${curr}`,
+      label: `Gold ${goldWeightDec.toString()}g × ${goldKarat}k (${pureGoldGrams.toFixed(2)}g pure) × ${goldPriceDec.toString()} ${curr}/g`,
       labelAr: `الذهب ${goldWeightDec.toString()}غ × عيار ${goldKarat} (${pureGoldGrams.toFixed(2)}غ خالص)`,
       value: formatDecimal(goldValue, curr),
       raw: goldValue.toString(),
@@ -295,7 +295,7 @@ export function calculateZakat(input: ZakatInput): ZakatResult {
     },
     {
       id: 'silver',
-      label: `Silver ${silverWeightDec.toString()}g × ${silverKarat}k (${pureSilverGrams.toFixed(2)}g pure)`,
+      label: `Silver ${silverWeightDec.toString()}g × ${Number(silverKarat) >= 100 ? `${silverKarat}‰` : `${silverKarat}k`} (${pureSilverGrams.toFixed(2)}g pure)`,
       labelAr: `الفضة ${silverWeightDec.toString()}غ × عيار ${silverKarat}`,
       value: formatDecimal(silverValue, curr),
       raw: silverValue.toString(),
