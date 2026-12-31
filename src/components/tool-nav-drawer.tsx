@@ -232,7 +232,8 @@ export function ToolNavDrawer({
         }`}
       />
 
-      {/* Floating liquid-glass drawer anchored to the menu-button edge */}
+      {/* Floating liquid-glass drawer anchored to the menu-button edge (left in RTL, right in LTR).
+          Outer wrapper owns `position: absolute` so `.glass-panel { position: relative }` cannot override it. */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -242,12 +243,13 @@ export function ToolNavDrawer({
             ? { transform: `translate3d(${dragX}px, 0, 0)`, transition: 'none' }
             : undefined
         }
-        className={`glass-panel absolute inset-y-3 end-3 flex w-[min(344px,calc(100vw-24px))] flex-col overflow-hidden rounded-[28px] border border-line/85 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute inset-y-3 end-3 w-[min(336px,calc(100vw-24px))] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           visible
             ? 'translate-x-0 scale-100 opacity-100'
             : 'scale-[0.97] opacity-0 ltr:translate-x-[calc(100%+18px)] rtl:-translate-x-[calc(100%+18px)]'
         }`}
       >
+        <div className="glass-panel flex h-full w-full flex-col overflow-hidden rounded-[28px] border border-line/85">
         {/* Top brand bar */}
         <div className="relative z-10 flex items-center justify-between gap-2 border-b border-line/65 px-4 pb-3 pt-3.5">
           <Link
@@ -347,7 +349,7 @@ export function ToolNavDrawer({
           <div className="mb-2 flex items-center justify-between px-1">
             <span className="eyebrow text-muted">{t.site.navQuickSwitch}</span>
             <span className="font-mono-ui text-[10px] text-muted">
-              {filteredTools.length}/{tools.length}
+              {hasQuery ? `${filteredTools.length}/${tools.length}` : tools.length}
             </span>
           </div>
 
@@ -446,12 +448,10 @@ export function ToolNavDrawer({
               to="/$locale/tools"
               params={{ locale }}
               onClick={onClose}
-              className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-surface/85 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:text-accent"
+              className="flex items-center justify-center gap-2 rounded-xl border border-line/80 bg-surface/85 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:text-accent"
             >
-              <span className="flex items-center gap-1.5 truncate">
-                <LayersIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
-                <span className="truncate">{t.site.navTools}</span>
-              </span>
+              <LayersIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
+              <span className="truncate">{t.site.navTools}</span>
               <span className="font-mono-ui text-[10px] text-muted">{TOOLS.length}</span>
             </Link>
             <Link
@@ -460,12 +460,10 @@ export function ToolNavDrawer({
               search={{ filter: 'saved' }}
               onClick={onClose}
               data-testid="link-saved-mobile"
-              className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-surface/85 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:text-accent"
+              className="flex items-center justify-center gap-2 rounded-xl border border-line/80 bg-surface/85 px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent/40 hover:text-accent"
             >
-              <span className="flex items-center gap-1.5 truncate">
-                <StarIcon className="h-3.5 w-3.5 shrink-0 text-clay" />
-                <span className="truncate">{t.site.savedNav}</span>
-              </span>
+              <StarIcon className="h-3.5 w-3.5 shrink-0 text-clay" />
+              <span className="truncate">{t.site.savedNav}</span>
               {savedSlugs.length > 0 && (
                 <span className="font-mono-ui text-[10px] text-clay">{savedSlugs.length}</span>
               )}
@@ -506,6 +504,7 @@ export function ToolNavDrawer({
               {t.site.languageSwitch}
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>,

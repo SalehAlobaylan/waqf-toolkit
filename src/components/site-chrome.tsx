@@ -145,8 +145,9 @@ function ToolsMenu({ currentSlug }: { currentSlug?: string }) {
         <div
           role="menu"
           aria-label={t.site.navTools}
-          className="glass-panel absolute end-0 top-full z-50 mt-2 w-72 origin-top-end animate-[rise_0.22s_cubic-bezier(0.22,1,0.36,1)_both] rounded-2xl border border-line/80 p-2"
+          className="absolute end-0 top-full z-50 mt-2 w-72 origin-top-end animate-[rise_0.22s_cubic-bezier(0.22,1,0.36,1)_both]"
         >
+          <div className="glass-panel rounded-2xl border border-line/80 p-2">
           <div className="relative z-10 mb-1.5 flex items-center">
             <SearchIcon className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-muted" />
             <input
@@ -235,6 +236,7 @@ function ToolsMenu({ currentSlug }: { currentSlug?: string }) {
           >
             {t.home.seeAllCount.replace('{count}', String(TOOLS.length))}
           </Link>
+          </div>
         </div>
       )}
     </div>
