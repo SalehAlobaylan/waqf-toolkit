@@ -234,6 +234,27 @@ export default function ZakatCalculatorTry() {
     }
   }
 
+  function handleCopySummary() {
+    if (!result.ok) return
+    const statusLabel =
+      result.status === 'liable'
+        ? t.zakat.liable
+        : result.status === 'below-nisab'
+          ? t.zakat.belowNisab
+          : t.zakat.hawlNotConfirmed
+    const lines = [
+      `${t.zakat.title} (${result.meta.valuationDateISO})`,
+      `${t.zakat.estimatedZakat}: ${formatCurrency(result.zakatDue, result.meta.currency, locale)} — ${statusLabel}`,
+      `${t.zakat.zakatableBase}: ${formatCurrency(result.zakatableBase, result.meta.currency, locale)}`,
+      ...result.lines.map(
+        (line) =>
+          `• ${locale === 'ar' ? line.labelAr : line.label}: ${formatCurrency(line.value.replace('-', ''), result.meta.currency, locale)}${line.value.startsWith('-') ? ' −' : ''}`,
+      ),
+      t.zakat.disclaimer,
+    ]
+    copyText(lines.join('\n'), 'summary')
+  }
+
   function handleCopyJson() {
     if (!result.ok) return
     const payload = {
@@ -365,6 +386,9 @@ export default function ZakatCalculatorTry() {
             {t.zakat.disclaimer}
           </ToolHeroMeta>
           <ToolHeroActions>
+            <Button variant="primary" onClick={handleCopySummary} className="px-4! py-2! text-xs" data-testid="button-zakat-copy-summary">
+              {copied === 'summary' ? `✓ ${t.zakat.copied}` : t.zakat.copySummary}
+            </Button>
             <Button variant="outline" onClick={handleCopyJson} className="px-4! py-2! text-xs" data-testid="button-zakat-copy-json">
               {copied === 'json' ? `✓ ${t.zakat.copied}` : t.zakat.copyJson}
             </Button>
@@ -395,6 +419,28 @@ export default function ZakatCalculatorTry() {
 
       {/* Panel: assets, then the advanced disclosure that extends them. */}
       <Workspace.Pane id="panel" className="space-y-5">
+      {/* Mobile-only sticky live total bar so users see Zakat update while typing */}
+      {result.ok && (
+        <div className="sticky top-16 z-20 -mx-4 -mt-4 mb-2 flex items-center justify-between gap-2 border-b border-line/70 bg-paper/95 px-4 py-2.5 backdrop-blur-md lg:hidden">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted">{t.zakat.estimatedZakat}</span>
+            <span className="font-mono-ui text-sm font-bold text-ink" dir="ltr">
+              {formatCurrency(result.zakatDue, result.meta.currency, locale)}
+            </span>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${
+              result.status === 'liable'
+                ? 'bg-accent text-paper'
+                : result.status === 'below-nisab'
+                  ? 'bg-amber-100 text-amber-900'
+                  : 'border border-amber-200 bg-amber-50 text-amber-800'
+            }`}
+          >
+            {result.status === 'liable' ? t.zakat.liable : result.status === 'below-nisab' ? t.zakat.belowNisab : t.zakat.hawlNotConfirmed}
+          </span>
+        </div>
+      )}
       {/* Primary inputs — most reachable, no scroll needed */}
       <section aria-labelledby="zakat-assets">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -425,23 +471,42 @@ export default function ZakatCalculatorTry() {
           </span>
         </label>
 
-        {/* Cash — full width primary */}
-        <label htmlFor={cashId} className="mt-4 block">
-          <span className="mb-1.5 block text-sm font-semibold">{t.zakat.cashLabel}</span>
-          <input
-            id={cashId}
-            type="text"
-            inputMode="decimal"
-            value={cash}
-            onChange={(e) => setCash(sanitizeDecimalInput(e.target.value))}
-            placeholder="0"
-            className={inputClasses}
-            dir="ltr"
-            enterKeyHint="next"
-            data-testid="input-cash"
-            aria-describedby={result && !result.ok && result.reason === 'invalid-input' ? 'error-zakat' : undefined}
-          />
-        </label>
+        {/* Cash + Currency — primary row */}
+        <div className="mt-4 grid gap-3 @lg:grid-cols-[minmax(0,1fr)_9rem]">
+          <label htmlFor={cashId} className="block">
+            <span className="mb-1.5 block text-sm font-semibold">{t.zakat.cashLabel}</span>
+            <input
+              id={cashId}
+              type="text"
+              inputMode="decimal"
+              value={cash}
+              onChange={(e) => setCash(sanitizeDecimalInput(e.target.value))}
+              placeholder="0"
+              className={inputClasses}
+              dir="ltr"
+              enterKeyHint="next"
+              data-testid="input-cash"
+              aria-describedby={result && !result.ok && result.reason === 'invalid-input' ? 'error-zakat' : undefined}
+            />
+          </label>
+          <label htmlFor={currencyId} className="block">
+            <span className="mb-1.5 block text-sm font-semibold">{t.zakat.currencyLabel}</span>
+            <select
+              id={currencyId}
+              value={currency}
+              onChange={(e) => handleCurrencyChange(e.target.value)}
+              className={selectClasses}
+              dir="ltr"
+              data-testid="select-currency"
+            >
+              {SUPPORTED_CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         {/* Gold — prominent */}
         <div className="mt-4 rounded-xl border border-line/60 bg-paper p-4">
@@ -487,11 +552,15 @@ export default function ZakatCalculatorTry() {
               />
             </label>
           </div>
-          {currency !== 'SAR' && (
+          {currency !== 'SAR' ? (
             <p className="mt-2 text-[11px] leading-4 text-amber-800">
               {t.zakat.currencyPriceHint.replace('{currency}', currency)}
             </p>
-          )}
+          ) : goldPrice === DEFAULT_GOLD_PRICE_SAR ? (
+            <p className="mt-2 text-[11px] leading-4 text-muted">
+              {t.zakat.examplePriceHint}
+            </p>
+          ) : null}
         </div>
 
         {/* Nisab basis — directly under gold, high impact */}
@@ -653,24 +722,7 @@ export default function ZakatCalculatorTry() {
             />
           </label>
 
-          <div className="grid gap-3 rounded-xl border border-line/40 p-3 @lg:grid-cols-2">
-            <label htmlFor={currencyId} className="block">
-              <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.currencyLabel}</span>
-              <select
-                id={currencyId}
-                value={currency}
-                onChange={(e) => handleCurrencyChange(e.target.value)}
-                className={selectClasses}
-                dir="ltr"
-                data-testid="select-currency"
-              >
-                {SUPPORTED_CURRENCIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c} — {CURRENCY_DECIMALS[c] ?? 2}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="rounded-xl border border-line/40 p-3">
             <label htmlFor={dateId} className="block">
               <span className="mb-1.5 block text-xs font-medium text-muted">{t.zakat.valuationDateLabel}</span>
               <input

@@ -270,6 +270,11 @@ export default function HijriConverterTry() {
     if (!gregToHijri || !gregToHijri.ok) return null
     return formatHijriDate(gregToHijri.hijri, { locale, numbering, monthStyle: 'long' })
   }, [gregToHijri, locale, numbering])
+
+  function handleCopyDate() {
+    if (!gregHijriFormatted) return
+    copyText(gregHijriFormatted, 'date')
+  }
   const hijriGregFormatted = useMemo(() => {
     if (!hijriToGreg || !hijriToGreg.ok) return null
     const g = hijriToGreg.gregorian
@@ -285,6 +290,45 @@ export default function HijriConverterTry() {
       {/* Merged unified panel — result at top for instant access */}
       {/* Stage: the converted date, both directions of it. */}
       <Workspace.Pane id="stage" fill className="flex flex-col justify-center">
+        {/* Mobile-only quick variant & digit switcher above result */}
+        <div className="mb-3 flex flex-wrap items-center gap-2 lg:hidden">
+          <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.hijri.variantLabel}>
+            <button
+              type="button"
+              onClick={() => setVariant('islamic-umalqura')}
+              aria-pressed={variant === 'islamic-umalqura'}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${variant === 'islamic-umalqura' ? 'bg-accent text-paper' : 'text-muted hover:text-ink'}`}
+            >
+              {t.hijri.umalqura}
+            </button>
+            <button
+              type="button"
+              onClick={() => setVariant('islamic-civil')}
+              aria-pressed={variant === 'islamic-civil'}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${variant === 'islamic-civil' ? 'bg-accent text-paper' : 'text-muted hover:text-ink'}`}
+            >
+              {t.hijri.civil}
+            </button>
+          </div>
+          <div className="flex rounded-full border border-line bg-surface p-1">
+            <button
+              type="button"
+              onClick={() => setNumbering('latn')}
+              aria-pressed={numbering === 'latn'}
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${numbering === 'latn' ? 'bg-accent text-paper' : 'text-muted'}`}
+            >
+              123
+            </button>
+            <button
+              type="button"
+              onClick={() => setNumbering('arab')}
+              aria-pressed={numbering === 'arab'}
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${numbering === 'arab' ? 'bg-accent text-paper' : 'text-muted'}`}
+            >
+              ١٢٣
+            </button>
+          </div>
+        </div>
         <div data-testid="result-hijri">
           {gregToHijri && gregToHijri.ok ? (
             <div className="space-y-5">
@@ -321,6 +365,9 @@ export default function HijriConverterTry() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
+                <Button variant="primary" onClick={handleCopyDate} className="px-5! py-2.5! text-xs" data-testid="button-hijri-copy-date">
+                  {copied === 'date' ? `✓ ${t.hijri.copied}` : t.hijri.copyDate}
+                </Button>
                 <Button variant="outline" onClick={handleCopyJson} className="px-5! py-2.5! text-xs" data-testid="button-hijri-copy-json">
                   {copied === 'json' ? `✓ ${t.hijri.copied}` : t.hijri.copyJson}
                 </Button>
@@ -370,7 +417,7 @@ export default function HijriConverterTry() {
           <div>
             <div className="grid gap-5">
               {/* Variant merged into controls — compact, not a separate header */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden flex-wrap items-center gap-2 lg:flex">
                 <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.hijri.variantLabel}>
                   <button
                     type="button"
