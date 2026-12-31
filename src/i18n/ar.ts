@@ -353,7 +353,7 @@ export const ar: Dictionary = {
     setAll: 'الكل',
     setCustom: 'أذكاري',
     setBoth: 'كلاهما',
-    searchPlaceholder: 'ابحث في الأذكار…',
+    searchPlaceholder: 'ابحث في الأذكار',
     tapHint: 'انقر للعدّ — {count} من {target} حتى الآن. مسافة لوحة المفاتيح تعمل أيضاً.',
     countAction: 'عُدّ',
     countOne: 'عُدّ واحدة',
