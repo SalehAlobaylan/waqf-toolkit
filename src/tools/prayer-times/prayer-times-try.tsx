@@ -104,10 +104,13 @@ const SHOW_HIJRI_KEY = 'waqf-prayer-show-hijri'
 const AMPM_STYLE_KEY = 'waqf-prayer-ampm-style'
 
 function methodForTimezone(tz: string): string | null {
-  if (tz === 'Asia/Riyadh' || tz === 'Asia/Qatar' || tz === 'Asia/Kuwait' || tz.startsWith('Asia/Riyadh')) return 'umm-al-qura'
-  if (tz === 'Asia/Dubai' || tz === 'Asia/Muscat') return 'umm-al-qura'
+  if (tz === 'Asia/Qatar') return 'qatar'
+  if (tz === 'Asia/Kuwait') return 'kuwait'
+  if (tz === 'Asia/Riyadh' || tz === 'Asia/Dubai' || tz === 'Asia/Muscat' || tz.startsWith('Asia/Riyadh')) {
+    return 'umm-al-qura'
+  }
   if (tz === 'Africa/Cairo') return 'egyptian'
-  if (tz === 'Asia/Karachi') return 'kuwait'
+  if (tz === 'Asia/Karachi') return 'muslim-world-league'
   return null
 }
 
@@ -141,19 +144,6 @@ export default function PrayerTimesTry() {
   const [copied, setCopied] = useState<string | null>(null)
   const [copiedLink, setCopiedLink] = useState(false)
   const [nowTick, setNowTick] = useState(0)
-  useEffect(() => {
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-      if (tz) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional mount-time sync from external system (browser TZ)
-        setTimeZone((prev) => (prev === tz ? prev : tz))
-        const m = methodForTimezone(tz)
-        if (m) setMethodId(m)
-      }
-    } catch {
-      // keep default
-    }
-  }, [])
   const [copyFailed, setCopyFailed] = useState(false)
   const [geoError, setGeoError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
@@ -254,18 +244,21 @@ export default function PrayerTimesTry() {
       const method = sp.get('method')
       const asrQ = sp.get('asr')
       const high = sp.get('highLat')
+      const clat = sp.get('lat')
+      const clon = sp.get('lon')
+      const ctz = sp.get('tz')
       if (city && getCity(city)) {
         handleCitySelect(city)
-        if (date) setDateStr(date)
-        if (method) setMethodId(method)
-        if (asrQ === 'hanafi' || asrQ === 'standard') setAsr(asrQ as 'hanafi' | 'standard')
-        if (high) setHighLat(high as typeof highLat)
-      } else if (date || method || asrQ || high) {
-        if (date) setDateStr(date)
-        if (method && (getMethod(method) || method === 'custom')) setMethodId(method)
-        if (asrQ === 'hanafi' || asrQ === 'standard') setAsr(asrQ as 'hanafi' | 'standard')
-        if (high) setHighLat(high as typeof highLat)
+      } else if (city === 'custom' || (clat && clon)) {
+        setCityId('custom')
+        if (clat) setLat(clat)
+        if (clon) setLon(clon)
+        if (ctz) setTimeZone(ctz)
       }
+      if (date) setDateStr(date)
+      if (method && (getMethod(method) || method === 'custom')) setMethodId(method)
+      if (asrQ === 'hanafi' || asrQ === 'standard') setAsr(asrQ as 'hanafi' | 'standard')
+      if (high) setHighLat(high as typeof highLat)
     } catch {
       // ignore
     }
@@ -414,9 +407,10 @@ export default function PrayerTimesTry() {
     setLat(String(city.lat))
     setLon(String(city.lon))
     setTimeZone(city.timeZone)
-    if (city.country === 'SA') setMethodId('umm-al-qura')
+    if (city.country === 'QA') setMethodId('qatar')
+    else if (city.country === 'KW') setMethodId('kuwait')
+    else if (city.country === 'SA' || city.country === 'AE') setMethodId('umm-al-qura')
     else if (city.country === 'EG') setMethodId('egyptian')
-    else if (city.country === 'AE' || city.country === 'QA') setMethodId('umm-al-qura')
     else setMethodId(DEFAULT_METHOD_ID)
     setAsr(DEFAULT_ASR)
     pushRecent(id)
@@ -562,7 +556,7 @@ export default function PrayerTimesTry() {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Time format">
+                <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.prayerTimes.timeFormatLabel}>
                   <button
                     type="button"
                     onClick={() => setTimeFormat('24h')}
@@ -586,14 +580,15 @@ export default function PrayerTimesTry() {
                   type="button"
                   onClick={() => setShowMoreToggles(!showMoreToggles)}
                   aria-expanded={showMoreToggles}
+                  aria-label={t.prayerTimes.moreOptionsLabel}
                   data-testid="button-toggle-more"
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-accent/30 hover:text-accent"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-accent/30 hover:text-accent"
                 >
                   <ArrowRightIcon className={`h-3.5 w-3.5 transition-transform ${showMoreToggles ? 'rotate-90' : ''}`} />
                 </button>
                 {showMoreToggles && (
                   <>
-                    <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Hijri">
+                    <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.prayerTimes.hijriToggleLabel}>
                       <button
                         type="button"
                         onClick={() => setShowHijri(false)}
@@ -614,7 +609,7 @@ export default function PrayerTimesTry() {
                       </button>
                     </div>
                     {timeFormat === '12h' && (
-                      <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="AM/PM style">
+                      <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label={t.prayerTimes.ampmStyleLabel}>
                         <button
                           type="button"
                           onClick={() => setAmpmStyle('en')}
@@ -717,7 +712,6 @@ export default function PrayerTimesTry() {
         <div>
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold">{t.prayerTimes.cityLabel}</span>
-              <span className="text-[11px] text-muted">{t.prayerTimes.hanbaliNote}</span>
             </div>
             <div className="mt-2">
               <label htmlFor={citySearchId} className="sr-only">
@@ -787,7 +781,7 @@ export default function PrayerTimesTry() {
                   className="shrink-0 cursor-pointer rounded-full border border-dashed border-line bg-surface px-3 py-2 text-xs font-medium text-muted hover:border-accent/30 hover:text-accent"
                   data-testid="button-city-more"
                 >
-                  {showAllCities ? '−' : `+ ${CITIES.length - filteredCities.length}`} {t.prayerTimes.moreMethods}
+                  {showAllCities ? '−' : `+ ${CITIES.length - filteredCities.length}`} {t.prayerTimes.moreCities}
                 </button>
               )}
               <button
@@ -802,7 +796,7 @@ export default function PrayerTimesTry() {
             </div>
           </div>
 
-        <div>
+        <div className="space-y-4">
           <div className="grid gap-4 @lg:grid-cols-2">
             <div>
               <label htmlFor={dateId} className="block text-sm">
@@ -904,7 +898,7 @@ export default function PrayerTimesTry() {
                 <button
                   type="button"
                   onClick={() => setMethodId(suggestedMethod)}
-                  className="mt-1 text-left text-[11px] font-medium text-amber-700 hover:text-amber-800"
+                  className="mt-1 text-start text-[11px] font-medium text-amber-700 hover:text-amber-800"
                   data-testid="button-suggest-method"
                 >
                   {locale === 'ar'
@@ -954,7 +948,7 @@ export default function PrayerTimesTry() {
           <details className="group rounded-xl border border-line/60 bg-surface p-4">
             <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold">
               {t.prayerTimes.adjustmentsLabel} <span className="font-normal text-muted">— {t.prayerTimes.adjustmentsHint}</span>
-              <span className="ml-2 text-muted transition-transform group-open:rotate-180">⌄</span>
+              <span className="ms-2 text-muted transition-transform group-open:rotate-180">⌄</span>
             </summary>
             <div className="border-t border-line/50 mt-4 pt-4">
               <div className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @3xl:grid-cols-5">
@@ -978,7 +972,7 @@ export default function PrayerTimesTry() {
           <details className="group rounded-xl border border-line/60 bg-surface p-4" open={cityId === 'custom'}>
             <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold">
               {t.prayerTimes.customCoords} <span className="font-normal text-muted">— {lat}, {lon}</span>
-              <span className="ml-2 text-muted transition-transform group-open:rotate-180">⌄</span>
+              <span className="ms-2 text-muted transition-transform group-open:rotate-180">⌄</span>
             </summary>
             <div className="border-t border-line/50 mt-4 pt-4">
               <div className="grid gap-4 @lg:grid-cols-2">

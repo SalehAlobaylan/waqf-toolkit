@@ -293,9 +293,9 @@ export default function CardStudioTry() {
     dispatch({ type: 'replace', doc: { blocks: hydrated, style: styleOverride } })
   }, [style, dispatch, shareParam])
 
-  // ---- template thumbnails (rendered by the real engine) ----
+  // ---- template thumbnails (rendered on demand when the Design picker opens) ----
   useEffect(() => {
-    if (typeof document === 'undefined') return
+    if (!templatesOpen || typeof document === 'undefined') return
     let cancelled = false
     const sample: ResolvedBlock = resolved?.[0] ?? ({
       key: 'sample',
@@ -320,7 +320,7 @@ export default function CardStudioTry() {
     return () => {
       cancelled = true
     }
-  }, [resolved, locale, c.labelDua])
+  }, [templatesOpen, resolved, locale, c.labelDua])
 
   // ---- exports ----
   async function renderCurrent() {
@@ -594,7 +594,9 @@ export default function CardStudioTry() {
               {num(blocks.length)}/{num(MAX_BLOCKS)}
             </span>
           </div>
-          <p className="mt-1 text-xs leading-5 text-muted">{c.blocksHint}</p>
+          <p className="mt-1 text-xs leading-5 text-muted">
+            {c.blocksHint.replace('{max}', num(MAX_BLOCKS))}
+          </p>
 
           {blocks.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-line/80 px-4 py-6 text-center text-xs text-muted">

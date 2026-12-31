@@ -36,10 +36,16 @@ export const CURRENCY_DECIMALS: Record<string, number> = {
 }
 
 export const PURITY_TABLE: Record<string, string> = {
+  // Gold karats
   '24': '1',
   '22': '0.9166666667',
   '21': '0.875',
   '18': '0.75',
+  // Silver millesimal fineness
+  '999': '0.999',
+  '925': '0.925',
+  '900': '0.9',
+  '800': '0.8',
 }
 
 export type NisabBasis = 'gold' | 'silver' | 'both'

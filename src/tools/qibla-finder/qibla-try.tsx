@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, useRef } from 'react'
 import { useI18n } from '@/i18n'
-import { Card, Button, Workspace } from '@/components/ui'
+import { Card, Button, Workspace, useWorkspaceDeferred } from '@/components/ui'
 import { TOOL_LAYOUTS } from '@/lib/panes'
 import {
   ToolHero,
@@ -28,6 +28,32 @@ function bearingToCardinal(b: number): string {
 const FEATURED_CITY_IDS = ['riyadh', 'makkah', 'madinah', 'jeddah', 'dubai', 'cairo', 'istanbul', 'karachi', 'jakarta', 'london']
 const RECENT_KEY = 'waqf-qibla-recent'
 
+function CustomCoordsPill({
+  active,
+  label,
+  onSelect,
+}: {
+  active: boolean
+  label: string
+  onSelect: () => void
+}) {
+  const { openDeferred } = useWorkspaceDeferred()
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onSelect()
+        openDeferred()
+      }}
+      aria-pressed={active}
+      className={`shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-medium ${active ? 'bg-line/60 border-line text-ink' : 'border-line bg-surface text-muted hover:text-ink'}`}
+      data-testid="button-qibla-custom"
+    >
+      {label}
+    </button>
+  )
+}
+
 export default function QiblaTry() {
   const { t, locale } = useI18n()
   const latId = useId()
@@ -52,11 +78,15 @@ export default function QiblaTry() {
   const [accuracy, setAccuracy] = useState<number | null>(null)
   const [compassError, setCompassError] = useState<string | null>(null)
   const [permission, setPermission] = useState<string | null>(null)
-  const liveRef = useRef(false)
+  const compassCleanupRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional mount-time sync from external system (magnetometer detection)
     setHasCompass(isCompassSupported())
+    return () => {
+      compassCleanupRef.current?.()
+      compassCleanupRef.current = null
+    }
   }, [])
 
   // Recent from storage
@@ -182,6 +212,8 @@ export default function QiblaTry() {
 
   async function handleEnableCompass() {
     setCompassError(null)
+    compassCleanupRef.current?.()
+    compassCleanupRef.current = null
     const perm = await requestCompassPermission()
     setPermission(perm)
     if (perm === 'denied') {
@@ -198,25 +230,17 @@ export default function QiblaTry() {
     const handlerAbsolute = handler as unknown as EventListener
     window.addEventListener('deviceorientationabsolute', handlerAbsolute, true)
     window.addEventListener('deviceorientation', handlerAbsolute, true)
-    liveRef.current = true
     setLiveEnabled(true)
     setHeading(null)
-    setTimeout(() => {
-      if (liveRef.current && heading === null) {
-        // keep waiting
-      }
-    }, 5000)
-    const cleanup = () => {
+    compassCleanupRef.current = () => {
       window.removeEventListener('deviceorientationabsolute', handlerAbsolute, true)
       window.removeEventListener('deviceorientation', handlerAbsolute, true)
-      liveRef.current = false
     }
-    ;(handleEnableCompass as unknown as { cleanup?: () => void }).cleanup = cleanup
   }
 
   function handleDisableCompass() {
-    const cleanup = (handleEnableCompass as unknown as { cleanup?: () => void }).cleanup
-    if (cleanup) cleanup()
+    compassCleanupRef.current?.()
+    compassCleanupRef.current = null
     setLiveEnabled(false)
     setHeading(null)
     setAccuracy(null)
@@ -285,26 +309,26 @@ export default function QiblaTry() {
                   <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" className="text-line" strokeWidth="1.5" />
                   <circle cx="100" cy="100" r="3" fill="currentColor" className="text-accent" />
                   <g className="text-muted" stroke="currentColor" strokeWidth="1.2">
-                    <line x1="100" y1="8" x2="100" y2="18" />
-                    <line x1="100" y1="182" x2="100" y2="192" />
-                    <line x1="8" y1="100" x2="18" y2="100" />
-                    <line x1="182" y1="100" x2="192" y2="100" />
+                    <line x1="100" y1="8" x2="100" y2="14" />
+                    <line x1="100" y1="186" x2="100" y2="192" />
+                    <line x1="8" y1="100" x2="14" y2="100" />
+                    <line x1="186" y1="100" x2="192" y2="100" />
                   </g>
-                  <text x="100" y="14" textAnchor="middle" fontSize="10" fontWeight="700" className="fill-accent font-mono-ui">
+                  <text x="100" y="25" textAnchor="middle" fontSize="10" fontWeight="700" className="fill-accent font-mono-ui">
                     N
                   </text>
-                  <text x="100" y="191" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-muted font-mono-ui">
+                  <text x="100" y="181" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-muted font-mono-ui">
                     S
                   </text>
-                  <text x="188" y="103" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-muted font-mono-ui">
+                  <text x="176" y="103" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-muted font-mono-ui">
                     E
                   </text>
-                  <text x="12" y="103" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-muted font-mono-ui">
+                  <text x="24" y="103" textAnchor="middle" fontSize="9" fontWeight="700" className="fill-muted font-mono-ui">
                     W
                   </text>
                   <g transform={`rotate(${dialRotation} 100 100)`}>
-                    <line x1="100" y1="100" x2="100" y2="28" stroke="currentColor" className="text-accent" strokeWidth="3" strokeLinecap="round" />
-                    <g transform="translate(100 14)">
+                    <line x1="100" y1="100" x2="100" y2="34" stroke="currentColor" className="text-accent" strokeWidth="3" strokeLinecap="round" />
+                    <g transform="translate(100 20)">
                       <circle r="10" fill="currentColor" className="text-accent" />
                       <text textAnchor="middle" dy="3.5" fontSize="8" fontWeight="700" className="fill-paper">
                         🕋
@@ -313,7 +337,7 @@ export default function QiblaTry() {
                   </g>
                   {isLiveActive && (
                     <g transform={`rotate(${-heading! % 360} 100 100)`} opacity="0.5">
-                      <line x1="100" y1="100" x2="100" y2="18" stroke="currentColor" className="text-muted" strokeWidth="1.5" strokeDasharray="3 3" />
+                      <line x1="100" y1="100" x2="100" y2="24" stroke="currentColor" className="text-muted" strokeWidth="1.5" strokeDasharray="3 3" />
                     </g>
                   )}
                 </svg>
@@ -504,17 +528,30 @@ export default function QiblaTry() {
               {showAllCities ? '−' : `+ ${CITIES.length - filteredCities.length}`} {t.qibla.moreCities}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => handleCitySelect('custom')}
-            aria-pressed={cityId === 'custom'}
-            className={`shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-medium ${cityId === 'custom' ? 'bg-line/60 border-line text-ink' : 'border-line bg-surface text-muted hover:text-ink'}`}
-            data-testid="button-qibla-custom"
-          >
-            {t.qibla.customCoords}
-          </button>
+          <CustomCoordsPill
+            active={cityId === 'custom'}
+            label={t.qibla.customCoords}
+            onSelect={() => handleCitySelect('custom')}
+          />
         </div>
       </div>
+
+      {hasCompass && !liveEnabled && (
+        <div className="rounded-2xl border border-line/70 bg-surface/60 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-ink">{t.qibla.liveTitle}</span>
+            <Button
+              variant="outline"
+              onClick={() => void handleEnableCompass()}
+              className="px-3.5! py-1.5! text-xs"
+              data-testid="button-enable-compass"
+            >
+              {t.qibla.enableLive}
+            </Button>
+          </div>
+          <p className="mt-1.5 text-[11px] leading-4 text-muted">{t.qibla.alignLive}</p>
+        </div>
+      )}
 
       {hasCompass && compassError && <p className="text-xs font-medium text-danger" role="alert">{compassError}</p>}
 
@@ -534,7 +571,9 @@ export default function QiblaTry() {
           {accuracy !== null && accuracy > 20 && (
             <div className="mt-2 flex gap-2 rounded-xl border border-clay/30 bg-clay-soft/50 p-3 backdrop-blur-sm">
               <AlertTriangleIcon className="h-4 w-4 shrink-0 text-clay" />
-              <p className="text-[11px] font-medium leading-4 text-clay-deep">{t.qibla.lowAccuracy}</p>
+              <p className="text-[11px] font-medium leading-4 text-clay-deep">
+                {t.qibla.lowAccuracy.replace('{accuracy}', accuracy.toFixed(0))}
+              </p>
             </div>
           )}
           {heading === null && <p className="mt-2 flex gap-2 text-[11px] font-medium leading-4 text-muted"><InfoIcon className="h-4 w-4 shrink-0" />{t.qibla.noSensor}</p>}
@@ -544,11 +583,11 @@ export default function QiblaTry() {
       </Workspace.Pane>
 
       {/* Inspector: raw coordinate entry, for anywhere without a preset. */}
-      <Workspace.Pane id="inspector">
+      <Workspace.Pane id="inspector" label={t.qibla.customCoords}>
       <details className="group rounded-xl border border-line/60 bg-surface/50" open={cityId === 'custom'}>
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold">
           {t.qibla.customCoords} <span className="font-normal text-muted">— {lat}, {lon}</span>
-          <span className="ml-2 text-muted transition-transform group-open:rotate-180">⌄</span>
+          <span className="ms-2 text-muted transition-transform group-open:rotate-180">⌄</span>
         </summary>
         <div className="border-t border-line/60 p-4">
           <div className="grid gap-3 @lg:grid-cols-2">
