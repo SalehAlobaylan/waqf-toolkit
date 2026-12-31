@@ -4,6 +4,7 @@ import { useI18n } from '@/i18n'
 import { Workspace } from '@/components/ui'
 import { TOOL_LAYOUTS } from '@/lib/panes'
 import { Button } from '@/components/ui'
+import { SlidersIcon } from '@/components/icons'
 import { formatNumber } from '../hijri-converter/format'
 import { DHIKR, DATASET_VERSION } from './adhkar-data'
 import type { AnyDhikr, DhikrFilter } from './types'
@@ -87,6 +88,7 @@ export default function AdhkarTry() {
   const [copyFailed, setCopyFailed] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [showCustomForm, setShowCustomForm] = useState(false)
+  const [mobileDisplayOpen, setMobileDisplayOpen] = useState(false)
   const [draftArabic, setDraftArabic] = useState('')
   const [draftMeaning, setDraftMeaning] = useState('')
   const [draftTarget, setDraftTarget] = useState('3')
@@ -109,6 +111,7 @@ export default function AdhkarTry() {
   const copyTimerRef = useRef<number | null>(null)
   const confirmTimerRef = useRef<number | null>(null)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
+  const stageTopRef = useRef<HTMLDivElement | null>(null)
 
   // Timer + sensor cleanup on unmount.
   useEffect(() => {
@@ -250,6 +253,13 @@ export default function AdhkarTry() {
     const idx = visible.findIndex((i) => i.id === featured.id)
     const prev = visible[(idx - 1 + visible.length) % visible.length]
     if (prev) setFeaturedId(prev.id)
+  }
+
+  function selectFromList(id: string) {
+    setFeaturedId(id)
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+      stageTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 
   async function toggleWakeLock(next: boolean) {
@@ -504,6 +514,106 @@ export default function AdhkarTry() {
       {/* Stage: what you are counting right now, and how far through you
           are. This is the screen the tool exists for, so it leads. */}
       <Workspace.Pane id="stage" fill className="flex flex-col">
+      {/* Mobile-only quick bar: set switcher + one-tap display controls */}
+      <div ref={stageTopRef} className="mb-3 scroll-mt-20 space-y-2.5 lg:hidden print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={a.title}>
+            {(['morning', 'evening', 'all', 'custom'] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={prefs.filter === s}
+                onClick={() => {
+                  setPrefs({ ...prefs, filter: s })
+                  setFeaturedId(null)
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+                  prefs.filter === s
+                    ? 'bg-accent text-paper shadow-card'
+                    : 'border border-line/80 bg-surface/60 text-muted hover:border-accent/40 hover:text-accent'
+                }`}
+              >
+                {s === 'morning'
+                  ? a.setMorning
+                  : s === 'evening'
+                    ? a.setEvening
+                    : s === 'all'
+                      ? a.setAll
+                      : `${a.setCustom}${vault.custom.length > 0 ? ` (${num(vault.custom.length)})` : ''}`}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileDisplayOpen((v) => !v)}
+            aria-expanded={mobileDisplayOpen}
+            aria-label={a.displayTitle}
+            data-testid="button-adhkar-mobile-display"
+            className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${FOCUS_RING} ${
+              mobileDisplayOpen
+                ? 'border-accent bg-accent text-paper'
+                : 'border-line/80 bg-surface/60 text-muted hover:border-accent/40 hover:text-accent'
+            }`}
+          >
+            <SlidersIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        {mobileDisplayOpen && (
+          <div className="rounded-2xl border border-line/70 bg-surface/70 px-3.5 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+              <div className="flex items-center gap-1 rounded-full border border-line/80 p-0.5" role="group" aria-label={a.digitsLabel}>
+                {(['latn', 'arab'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={prefs.digits === d}
+                    onClick={() => setPrefs({ ...prefs, digits: d })}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${FOCUS_RING} ${
+                      prefs.digits === d ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
+                    }`}
+                  >
+                    {d === 'latn' ? a.digitsLatn : a.digitsArab}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 rounded-full border border-line/80 p-0.5" role="group" aria-label={a.fontLabel}>
+                {(['md', 'lg', 'xl'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    aria-pressed={prefs.fontSize === f}
+                    onClick={() => setPrefs({ ...prefs, fontSize: f })}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${FOCUS_RING} ${
+                      prefs.fontSize === f ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
+                    }`}
+                  >
+                    {f === 'md' ? a.fontSmall : f === 'lg' ? a.fontMedium : a.fontLarge}
+                  </button>
+                ))}
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted">
+                <input
+                  type="checkbox"
+                  checked={vibration}
+                  onChange={(e) => setVibration(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--color-accent)]"
+                />
+                {a.vibrationLabel}
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted">
+                <input
+                  type="checkbox"
+                  checked={wakeLock}
+                  onChange={(e) => void toggleWakeLock(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--color-accent)]"
+                />
+                {a.wakeLockLabel}
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Progress summary + strip */}
       <div className="mb-3 print:hidden">
         <p className="mb-2 text-xs text-muted">
@@ -641,32 +751,42 @@ export default function AdhkarTry() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-4 py-3">
-            <div className="flex gap-2">
-              <Button variant="ghost" onClick={goPrev} className="px-4 py-2 text-xs">
-                {a.prev}
-              </Button>
-              <Button variant="ghost" onClick={goNext} className="px-4 py-2 text-xs">
-                {a.next}
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 border-t border-line/60 px-4 py-3 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:justify-between">
+            <div className="flex items-center justify-between gap-2 @lg:justify-start">
+              <div className="flex gap-1.5">
+                <Button variant="ghost" onClick={goPrev} className="px-3.5 py-2 text-xs">
+                  {a.prev}
+                </Button>
+                <Button variant="ghost" onClick={goNext} className="px-3.5 py-2 text-xs">
+                  {a.next}
+                </Button>
+              </div>
               <Button
                 variant="outline"
                 onClick={() => step(featured.id, -1)}
                 disabled={featuredCount === 0}
-                className="px-4 py-2 text-xs"
+                className="px-3.5 py-2 text-xs @lg:hidden"
               >
                 {a.undo}
               </Button>
-              <Button variant="outline" onClick={copyFeaturedCard} className="px-4 py-2 text-xs" data-testid="button-adhkar-copy-card">
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => step(featured.id, -1)}
+                disabled={featuredCount === 0}
+                className="hidden px-4 py-2 text-xs @lg:inline-flex"
+              >
+                {a.undo}
+              </Button>
+              <Button variant="outline" onClick={copyFeaturedCard} className="flex-1 px-4 py-2 text-xs @lg:flex-none" data-testid="button-adhkar-copy-card">
                 {a.copyCard}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => featured && void openExport(featured.id)}
                 disabled={rendering || !featured}
-                className="px-4 py-2 text-xs"
+                className="flex-1 px-4 py-2 text-xs @lg:flex-none"
                 data-testid="button-adhkar-export-image"
               >
                 {rendering ? a.imageRendering : a.exportImage}
@@ -704,8 +824,8 @@ export default function AdhkarTry() {
 
       {/* Panel: which set, and the full list to work through. */}
       <Workspace.Pane id="panel" className="space-y-5">
-      {/* Set picker */}
-      <div className="flex flex-wrap items-center gap-2 print:hidden" role="group" aria-label={a.title}>
+      {/* Set picker (desktop; mobile uses the quick bar above the card) */}
+      <div className="hidden flex-wrap items-center gap-2 lg:flex print:hidden" role="group" aria-label={a.title}>
         {(['morning', 'evening', 'all', 'custom'] as const).map((s) => (
           <button
             key={s}
@@ -768,7 +888,7 @@ export default function AdhkarTry() {
               >
                 <button
                   type="button"
-                  onClick={() => setFeaturedId(item.id)}
+                  onClick={() => selectFromList(item.id)}
                   aria-current={active ? 'true' : undefined}
                   className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-start ${FOCUS_RING}`}
                 >
@@ -804,7 +924,7 @@ export default function AdhkarTry() {
                   onClick={() => step(item.id, 1)}
                   disabled={done}
                   aria-label={`${a.countOne}: ${locale === 'ar' ? item.titleAr : item.titleEn}`}
-                  className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border text-lg font-bold transition-colors disabled:cursor-default disabled:opacity-40 ${FOCUS_RING} ${
+                  className={`flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border text-lg font-bold transition-colors disabled:cursor-default disabled:opacity-40 ${FOCUS_RING} ${
                     done
                       ? 'border-accent bg-accent text-paper'
                       : 'border-line/80 text-accent hover:border-accent hover:bg-accent-soft/40'
