@@ -266,7 +266,7 @@ export default function PrayerTimesTry() {
   }, [])
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Shareable URL — write on change
+  // Shareable URL — write non-coordinate state on change (coords only on explicit Copy link)
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search)
@@ -275,21 +275,15 @@ export default function PrayerTimesTry() {
       sp.set('method', methodId)
       sp.set('asr', asr)
       sp.set('highLat', highLat)
-      if (cityId === 'custom') {
-        sp.set('lat', lat)
-        sp.set('lon', lon)
-        sp.set('tz', timeZone)
-      } else {
-        sp.delete('lat')
-        sp.delete('lon')
-        sp.delete('tz')
-      }
+      sp.delete('lat')
+      sp.delete('lon')
+      sp.delete('tz')
       const url = `${window.location.pathname}?${sp.toString()}`
       window.history.replaceState(null, '', url)
     } catch {
       // ignore
     }
-  }, [cityId, dateStr, methodId, asr, highLat, lat, lon, timeZone])
+  }, [cityId, dateStr, methodId, asr, highLat])
 
   // Tick for countdown (update every second)
   useEffect(() => {
@@ -465,7 +459,19 @@ export default function PrayerTimesTry() {
 
   async function handleCopyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      const sp = new URLSearchParams()
+      sp.set('city', cityId)
+      sp.set('date', dateStr)
+      sp.set('method', methodId)
+      sp.set('asr', asr)
+      sp.set('highLat', highLat)
+      if (cityId === 'custom') {
+        sp.set('lat', lat)
+        sp.set('lon', lon)
+        sp.set('tz', timeZone)
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}?${sp.toString()}`
+      await navigator.clipboard.writeText(shareUrl)
       setCopiedLink(true)
       setTimeout(() => setCopiedLink(false), 1500)
     } catch {

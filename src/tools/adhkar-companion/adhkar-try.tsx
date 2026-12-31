@@ -475,20 +475,15 @@ export default function AdhkarTry() {
           are. This is the screen the tool exists for, so it leads. */}
       <Workspace.Pane id="stage" fill className="flex flex-col">
       {/* Progress summary + strip */}
-      <div className="print:hidden">
+      <div className="mb-3 print:hidden">
         <p className="mb-2 text-xs text-muted">
           {setLabel} · {fill(a.progressSummary, { done: num(progress.done), total: num(progress.total) })}
         </p>
-        <div className="flex items-center gap-3">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/60">
-            <div
-              className="h-full rounded-full bg-accent transition-all duration-300 motion-reduce:transition-none"
-              style={{ width: `${visible.length === 0 ? 0 : Math.round((progress.done / visible.length) * 100)}%` }}
-            />
-          </div>
-          <span dir="ltr" className="font-mono-ui text-xs font-bold text-muted">
-            {num(progress.done)}/{num(progress.total)}
-          </span>
+        <div className="h-1.5 overflow-hidden rounded-full bg-line/60">
+          <div
+            className="h-full rounded-full bg-accent transition-all duration-300 motion-reduce:transition-none"
+            style={{ width: `${visible.length === 0 ? 0 : Math.round((progress.done / visible.length) * 100)}%` }}
+          />
         </div>
       </div>
 
@@ -589,7 +584,7 @@ export default function AdhkarTry() {
               <span className="inline-block h-1.5 w-1.5 rotate-45 bg-accent/60" />
               <span className="h-px flex-1 bg-accent/30" />
             </div>
-            <p className="mt-3 font-mono-ui text-xs leading-5 text-muted" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+            <p className="mt-3 font-mono-ui rtl:font-sans text-xs leading-5 text-muted" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
               {formatSource(featured.source, locale)} · {formatHisnRef(featured.hisnRef, locale)} · {fill(a.datasetVersion, { v: DATASET_VERSION })}
             </p>
             <div className="mt-5">
