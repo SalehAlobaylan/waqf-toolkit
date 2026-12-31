@@ -41,7 +41,7 @@ function ContributePage() {
   ]
 
   return (
-    <main>
+    <div>
       {/* Hero */}
       <section className="shell-grid border-b border-line/70">
         <div className="mx-auto max-w-[var(--shell-w)] px-5 pb-16 pt-14 lg:px-8 lg:pb-20 lg:pt-20">
@@ -98,7 +98,7 @@ function ContributePage() {
       </section>
 
       <GoodFirstIssues />
-    </main>
+    </div>
   )
 }
 
@@ -165,30 +165,38 @@ function GoodFirstIssues() {
 }
 
 type SuggestionValues = {
-  email: string
+  title: string
   problem: string
 }
 
+function buildIssueUrl(title: string, problem: string): string {
+  const params = new URLSearchParams()
+  const trimmedTitle = title.trim()
+  const trimmedProblem = problem.trim()
+  const fallbackTitle = trimmedProblem.split(/\r?\n/)[0]?.slice(0, 72) || 'Tool suggestion'
+  params.set('title', `[Tool idea] ${trimmedTitle || fallbackTitle}`)
+  params.set('body', `### Problem to solve\n\n${trimmedProblem}\n`)
+  return `${REPO_URL}/issues/new?${params.toString()}`
+}
+
 function SuggestToolForm() {
-  const { t } = useI18n()
-  const [submitted, setSubmitted] = useState(false)
-  const [sentTo, setSentTo] = useState('')
+  const { locale, t } = useI18n()
+  const [issueUrl, setIssueUrl] = useState<string | null>(null)
   const sheen = useSheen<HTMLDivElement>()
 
   const form = useForm({
     defaultValues: {
-      email: '',
+      title: '',
       problem: '',
     } as SuggestionValues,
-    onSubmit: async ({ value }) => {
-      // Demo behaviour: nothing leaves the browser.
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      setSentTo(value.email)
-      setSubmitted(true)
+    onSubmit: ({ value }) => {
+      const url = buildIssueUrl(value.title, value.problem)
+      setIssueUrl(url)
+      window.open(url, '_blank', 'noopener,noreferrer')
     },
   })
 
-  if (submitted) {
+  if (issueUrl) {
     return (
       <div className="glass-card h-fit rounded-2xl border border-line/70 p-6 sm:p-7">
         <div
@@ -199,13 +207,23 @@ function SuggestToolForm() {
           <CircleCheckIcon className="h-5 w-5 text-accent" />
           <p className="mt-4 text-sm font-semibold">{t.contribute.successTitle}</p>
           <p className="mt-2 text-sm leading-6 text-muted">
-            {t.contribute.successBody.replace('{email}', sentTo)}
+            {t.contribute.successBody}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a
+              href={issueUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="link-prefilled-issue"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-paper transition-colors hover:bg-accent-strong"
+            >
+              <GithubIcon className="h-3.5 w-3.5" />
+              {t.contribute.successIssueLink}
+            </a>
             <button
               type="button"
               onClick={() => {
-                setSubmitted(false)
+                setIssueUrl(null)
                 form.reset()
               }}
               data-testid="button-submit-another"
@@ -213,14 +231,6 @@ function SuggestToolForm() {
             >
               {t.contribute.anotherIdea}
             </button>
-            <a
-              href={`${REPO_URL}/issues/new`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-semibold text-muted hover:text-accent hover:underline"
-            >
-              {t.contribute.successIssueLink}
-            </a>
           </div>
         </div>
       </div>
@@ -250,34 +260,23 @@ function SuggestToolForm() {
           void form.handleSubmit()
         }}
       >
-        <form.Field
-          name="email"
-          validators={{
-            onChange: ({ value }) =>
-              /.+@.+\..+/.test(value.trim()) ? undefined : t.contribute.validationEmail,
-          }}
-        >
+        <form.Field name="title">
           {(field) => (
             <label className="grid gap-2 text-xs font-semibold">
               {t.contribute.fieldEmail}
               <input
-                type="email"
-                required
+                type="text"
                 name={field.name}
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.target.value)}
                 onBlur={field.handleBlur}
-                placeholder="you@example.com"
-                dir="ltr"
-                className={`h-11 rounded-lg border px-3 text-sm font-normal outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/10 ${
-                  !field.state.meta.isValid ? 'border-danger' : 'border-line'
-                }`}
+                placeholder={
+                  locale === 'ar'
+                    ? 'مثلاً: حاسبة المواريث'
+                    : 'e.g. Inheritance share calculator'
+                }
+                className="h-11 rounded-lg border border-line px-3 text-sm font-normal outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/10"
               />
-              {!field.state.meta.isValid && (
-                <span className="font-normal normal-case text-danger">
-                  {field.state.meta.errors.join(', ')}
-                </span>
-              )}
             </label>
           )}
         </form.Field>

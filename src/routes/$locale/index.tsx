@@ -54,7 +54,7 @@ function HomePage() {
   const featured = TOOLS.filter((tool) => tool.featured)
 
   return (
-    <main>
+    <div>
       {/* Refraction source for the .lens backdrop filter on the hero
           glass card (Chromium). Zero-size, purely a filter definition. */}
       <svg aria-hidden="true" className="absolute h-0 w-0">
@@ -275,7 +275,7 @@ function HomePage() {
           <ButtonLink href={`/${locale}/contribute`}>{t.home.suggestCta}</ButtonLink>
         </div>
       </section>
-    </main>
+    </div>
   )
 }
 

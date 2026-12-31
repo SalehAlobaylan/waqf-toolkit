@@ -1,6 +1,15 @@
 import { Link } from '@tanstack/react-router'
-import { createContext, useContext, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
+import { useI18n } from '@/i18n'
 import type { PaneId, ToolLayout as WorkspaceLayout } from '@/lib/panes'
+import { CloseIcon, SlidersIcon } from './icons'
 
 export type ButtonVariant = 'primary' | 'outline' | 'muted' | 'ghost'
 
@@ -146,9 +155,10 @@ export const inputClasses =
    the whole design: before it, the shell implicitly owned arrangement too, by
    refusing the tool any horizontal room.
 
-   Deliberately STATELESS. A pane switcher would change the sub-`lg` flow,
-   which is already correct — so below `lg` the panes simply stack in DOM
-   source order and the window scrolls.
+   Below `lg` the panes simply stack in DOM source order and the window scrolls.
+   At `lg` (`1024px–1279px`), when a 3-pane workspace defers one rail until `xl`,
+   an accessible slide-over drawer lets laptop users reach that pane without
+   squishing the primary stage.
 
    Each pane is a `@container`. Without that, every `sm:grid-cols-3` inside a
    tool fires on the VIEWPORT and lands in a 300px rail: 90px-wide fields and
@@ -172,12 +182,6 @@ const paneDivider: Record<PaneId, string> = {
   panel: 'border-b border-line/70 lg:border-b-0 lg:border-e',
   stage: 'border-b border-line/70',
   inspector: 'border-b border-line/70 xl:border-s',
-}
-
-const paneLabel: Record<PaneId, string> = {
-  panel: 'Controls',
-  stage: 'Result',
-  inspector: 'Options',
 }
 
 /**
@@ -235,11 +239,33 @@ export function workspaceGridClasses(layout: WorkspaceLayout, bleed = false) {
     .join(' ')
 }
 
-const WorkspaceContext = createContext<WorkspaceLayout>({
-  template: 'app',
-  panes: ['panel', 'stage', 'inspector'],
-  dir: '',
+type WorkspaceContextValue = {
+  layout: WorkspaceLayout
+  deferredOpen: boolean
+  setDeferredOpen: (open: boolean) => void
+  openDeferred: () => void
+  deferredLabel: string | undefined
+  registerDeferredLabel: (label: string) => void
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue>({
+  layout: {
+    template: 'app',
+    panes: ['panel', 'stage', 'inspector'],
+    dir: '',
+  },
+  deferredOpen: false,
+  setDeferredOpen: () => {},
+  openDeferred: () => {},
+  deferredLabel: undefined,
+  registerDeferredLabel: () => {},
 })
+
+/** Allows a tool to programmatically open its deferred `lg` slide-over pane. */
+export function useWorkspaceDeferred() {
+  const { deferredOpen, setDeferredOpen, openDeferred } = useContext(WorkspaceContext)
+  return { deferredOpen, setDeferredOpen, openDeferred }
+}
 
 export function Workspace({
   layout,
@@ -255,10 +281,70 @@ export function Workspace({
   className?: string
   children: ReactNode
 }) {
+  const { t } = useI18n()
+  const [deferredOpen, setDeferredOpen] = useState(false)
+  const [deferredLabel, setDeferredLabel] = useState<string | undefined>(undefined)
+  const deferId = deferredPane(layout.panes, layout.defer)
+
+  const openDeferred = useCallback(() => setDeferredOpen(true), [])
+  const registerDeferredLabel = useCallback((label: string) => {
+    setDeferredLabel((prev) => (prev === label ? prev : label))
+  }, [])
+
+  useEffect(() => {
+    if (!deferredOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDeferredOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [deferredOpen])
+
+  const defaultDeferLabel =
+    deferId === 'panel'
+      ? t.common.panePanel
+      : deferId === 'stage'
+        ? t.common.paneStage
+        : t.common.paneInspector
+
   return (
     <div className={bar ? 'tool-workspace-frame' : undefined}>
       {bar}
-      <WorkspaceContext.Provider value={layout}>
+      {deferId && (
+        <div
+          className={`hidden border-b border-line/70 bg-surface/60 px-4 py-1.5 lg:flex lg:items-center lg:justify-end xl:hidden ${
+            bleed ? 'w-full' : 'mx-auto w-full max-w-[var(--shell-w)]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setDeferredOpen((v) => !v)}
+            aria-expanded={deferredOpen}
+            data-testid="button-toggle-deferred"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-accent/40 hover:text-accent"
+          >
+            <SlidersIcon className="h-3.5 w-3.5 text-accent" />
+            {deferredLabel ?? defaultDeferLabel}
+          </button>
+        </div>
+      )}
+      <WorkspaceContext.Provider
+        value={{
+          layout,
+          deferredOpen,
+          setDeferredOpen,
+          openDeferred,
+          deferredLabel,
+          registerDeferredLabel,
+        }}
+      >
+        {deferId && deferredOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setDeferredOpen(false)}
+            className="fixed inset-x-0 top-16 bottom-0 z-40 hidden bg-ink/20 backdrop-blur-[1px] lg:block xl:hidden"
+          />
+        )}
         <div className={`${workspaceGridClasses(layout, bleed)} ${className}`}>
           {children}
         </div>
@@ -277,30 +363,64 @@ Workspace.Pane = function WorkspacePane({
   id: PaneId
   label?: string
   /**
-   * The artifact pane: it fills its cell and does not scroll, because the
-   * canvas inside it manages its own fit. Not implied by the id — Card Studio's
-   * canvas is a side rail, not the stage.
+   * The artifact pane: fills its cell with tight padding and still allows
+   * vertical scrolling on desktop heights so action bars never clip.
    */
   fill?: boolean
   className?: string
   children: ReactNode
 }) {
-  const layout = useContext(WorkspaceContext)
+  const { t } = useI18n()
+  const { layout, deferredOpen, setDeferredOpen, registerDeferredLabel } =
+    useContext(WorkspaceContext)
   const deferred = id === deferredPane(layout.panes, layout.defer)
+
+  const defaultLabel =
+    id === 'panel'
+      ? t.common.panePanel
+      : id === 'stage'
+        ? t.common.paneStage
+        : t.common.paneInspector
+  const resolvedLabel = label ?? defaultLabel
+
+  useEffect(() => {
+    if (deferred) registerDeferredLabel(resolvedLabel)
+  }, [deferred, resolvedLabel, registerDeferredLabel])
+
+  const deferredClasses = deferred
+    ? deferredOpen
+      ? `lg:fixed lg:top-16 lg:bottom-0 lg:z-50 lg:block lg:w-[min(24rem,90vw)] lg:overflow-y-auto lg:overscroll-contain lg:border-line lg:shadow-xl ${
+          id === 'panel' ? 'lg:start-0 lg:border-e' : 'lg:end-0 lg:border-s'
+        } xl:static xl:inset-auto xl:z-auto xl:w-auto xl:shadow-none`
+      : 'lg:hidden xl:block'
+    : ''
+
   return (
     <section
-      aria-label={label ?? paneLabel[id]}
+      aria-label={resolvedLabel}
       data-pane={id}
-      className={`tool-pane @container ${paneSurface} ${paneDivider[id]} ${
-        deferred ? 'lg:hidden xl:block' : ''
-      } ${
+      className={`tool-pane @container ${paneSurface} ${paneDivider[id]} ${deferredClasses} ${
         fill
-          ? 'overflow-hidden p-3 sm:p-4 lg:p-5'
+          ? 'lg:overflow-y-auto lg:overscroll-contain p-3 sm:p-4 lg:p-5'
           : 'lg:overflow-y-auto lg:overscroll-contain p-4 sm:p-5'
       } ${className}`}
     >
+      {deferred && deferredOpen && (
+        <div className="mb-4 hidden items-center justify-between border-b border-line/70 pb-3 lg:flex xl:hidden">
+          <span className="text-xs font-semibold text-ink">{resolvedLabel}</span>
+          <button
+            type="button"
+            onClick={() => setDeferredOpen(false)}
+            aria-label={t.common.close}
+            data-testid="button-close-deferred"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs text-muted transition-colors hover:border-accent/40 hover:text-ink"
+          >
+            <CloseIcon className="h-3.5 w-3.5" />
+            {t.common.close}
+          </button>
+        </div>
+      )}
       {children}
     </section>
   )
 }
-
