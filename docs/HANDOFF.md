@@ -58,14 +58,12 @@ These items are intentionally left for when you resume — nothing is broken, an
 
 1. **Push `card-studio-v2` to GitHub (Recommended before pausing)**
    - `card-studio-v2` is currently **ahead of `origin/card-studio-v2`** (local-only commits). Run `git push origin card-studio-v2` so all work is safely backed up remotely without touching `main`.
-2. **Untracked local note**
-   - `docs/shamela-link-integration-analysis.md` is intentionally untracked. Decide later whether to commit it, move it to Obsidian, or delete it.
-3. **Per-tool promotion checklist (when moving any Labs tool from `experimental` → `available`)**
+2. **Per-tool promotion checklist (when moving any Labs tool from `experimental` → `available`)**
    - Add `src/tools/<dir>/METHODOLOGY.md` (currently only the 6 published tools have `METHODOLOGY.md`; `TOOL_LAYOUTS[slug].dir` links to it).
    - Migrate inline `isAr ? '...' : '...'` strings in that tool into `src/i18n/en.ts` and `src/i18n/ar.ts` per `AGENTS.md`.
    - Add `repoUrl: REPO_URL` and optional `trackingIssue` in `src/data/tools.ts`.
    - Perform domain-knowledgeable review for sensitive-domain tools (`faraid-explainer`, `wasiyyah-builder`, `purification-ledger`, `traveler-companion`, `quran-verifier`, `citation-studio`).
-4. **Visual asset upgrade for `ibadah-printables`**
+3. **Visual asset upgrade for `ibadah-printables`**
    - Currently uses clean inline geometric SVGs. When ready, use `.agents/skills/system-visual-handbook/references/ibadah-printables-art-direction.md` to generate the 13 aniconic step plates + 2 poster headers into `public/assets/ibadah-printables/` and wire them into `ibadah-printables-try.tsx`.
 
 ---
