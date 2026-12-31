@@ -31,5 +31,8 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   'wasiyyah-builder': lazy(() => import('./wasiyyah-builder/wasiyyah-builder-try')),
   'faraid-explainer': lazy(() => import('./faraid-explainer/faraid-explainer-try')),
   'purification-ledger': lazy(() => import('./purification-ledger/purification-ledger-try')),
+  'khatmah-blueprint': lazy(() => import('./khatmah-blueprint/khatmah-blueprint-try')),
+  'traveler-companion': lazy(() => import('./traveler-companion/traveler-companion-try')),
+  'ibadah-printables': lazy(() => import('./ibadah-printables/ibadah-printables-try')),
 }
 

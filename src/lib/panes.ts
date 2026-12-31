@@ -140,4 +140,19 @@ export const TOOL_LAYOUTS: Record<string, ToolLayout> = {
     panes: ['stage', 'panel'],
     dir: 'purification-ledger',
   },
+  'khatmah-blueprint': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'khatmah-blueprint',
+  },
+  'traveler-companion': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'traveler-companion',
+  },
+  'ibadah-printables': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'ibadah-printables',
+  },
 }

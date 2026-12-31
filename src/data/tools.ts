@@ -737,6 +737,93 @@ export const TOOLS: Tool[] = [
     featured: false,
     updatedAt: '2026-12-31',
   },
+  {
+    slug: 'khatmah-blueprint',
+    name: 'Smart Khatmah Blueprint',
+    shortDescription:
+      'Build an exact 604-page Madani Mushaf khatmah plan with weekend weighting, zero-guilt rebalancing, and .ics export.',
+    description:
+      'Uses exact King Fahd Madani Mushaf Juz page boundaries (Juz 1 = 21p, Juz 30 = 23p), supports Fri–Sat or Sat–Sun weekend weighting, 5-prayer breakdowns, 29-day Ramadan presets, 3 zero-guilt rebalance modes, printable A5 pocket cards, and .ics calendar export.',
+    category: 'Everyday',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'Your reading pace and schedule stay entirely inside your browser — no account or server.',
+    translations: {
+      ar: {
+        name: 'مهندس خطة الختمة الذكية',
+        shortDescription:
+          'صمّم خطة ختمة دقيقة بمصحف المدينة (604 صفحة) مع أوزان العطلة وإعادة التوازن بلا تأنيب وتصدير للتقويم.',
+        description:
+          'يعتمد حدود أجزاء مصحف المدينة النبوية الدقيقة (الجزء 1 = 21 صفحة، والجزء 30 = 23 صفحة)، ويدعم زيادة الورد في عطلة الأسبوع، وتقسيم الصلوات الخمس، وقالب رمضان 29 يوماً، و3 أوضاع لإعادة التوازن عند التأخر، مع بطاقة جيب A5 وتصدير .ics.',
+        processingNote:
+          'تُحسب خطتك ووردك اليومي بالكامل داخل متصفحك — بلا حساب وبلا خادم.',
+      },
+    },
+    supportedFormats: ['ICS', 'PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'traveler-companion',
+    name: 'Traveler’s Fiqh Companion',
+    shortDescription:
+      'Compare Qasr & Jam‘ rules across madhhabs by route distance and stay duration, with destination Qibla and authentic travel duas.',
+    description:
+      'Side-by-side matrix comparing Majority (~81 km / 4 days), Hanafi (~78 km / 15 days + Jam‘ Suri), and Customary (‘Urf) travel rulings with city-boundary reminders, destination Qibla bearing, and authentic prophetic travel supplications.',
+    category: 'Everyday',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'Route distance and Qibla calculations run offline in your browser — no location tracking.',
+    translations: {
+      ar: {
+        name: 'رفيق المسافر الفقهي',
+        shortDescription:
+          'قارن أحكام القصر والجمع بين المذاهب حسب المسافة ومدة الإقامة، مع بوصلة الوجهة وأدعية السفر الصحيحة.',
+        description:
+          'يعرض مصفوفة واضحة تقارن بين الجمهور (~81 كم / 4 أيام) والحنفية (~78 كم / 15 يوماً والجمع الصوري) والعُرف مع تنبيه مجاوزة عمران البلد، وزاوية القبلة في الوجهة، وأدعية السفر الثابتة في الصحيحين.',
+        processingNote:
+          'تُحسب المسافات واتجاه القبلة محلياً داخل متصفحك — دون أي تتبع لموقعك.',
+      },
+    },
+    supportedFormats: ['PDF', 'TXT'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'ibadah-printables',
+    name: 'Printable Wudu & Salah Studio',
+    shortDescription:
+      'Generate aniconic (zero-face) A3 posters, A5 flashcards, and cut-out games for teaching Wudu & Salah with ink-saver mode.',
+    description:
+      'Creates ready-to-print educational sheets with minimalist geometric symbols, Fard (Quran 5:6) vs. Sunnah badges, a 5-prayer Rakat matrix, and independent toggles for Arabic tashkeel, transliteration, English, and black-and-white ink-saver printing.',
+    category: 'Media',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'Print sheets are rendered locally in your browser — nothing is uploaded.',
+    translations: {
+      ar: {
+        name: 'مطبوعات الوضوء والصلاة التعليمية',
+        shortDescription:
+          'أنشئ ملصقات A3 وبطاقات A5 وألعاب ترتيب غير تصويرية (بلا وجوه) لتعليم الوضوء والصلاة مع وضع توفير الحبر.',
+        description:
+          'يُخرج مطبوعات تعليمية جاهزة للطباعة برموز هندسية غير تصويرية، مع تمييز فروض الوضوء (المائدة: 6) من سننه، وجدول ركعات الصلوات الخمس، وخيارات مستقلة للتشكيل والنطق والترجمة ووضع الأبيض والأسود.',
+        processingNote:
+          'تُجهَّز صفحات الطباعة بالكامل داخل متصفحك — لا يُرفع أي شيء.',
+      },
+    },
+    supportedFormats: ['PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
 ]
 
 export function getTool(slug: string): Tool | undefined {

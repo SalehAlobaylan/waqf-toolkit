@@ -141,6 +141,9 @@ describe('tool catalog invariants', () => {
       'wasiyyah-builder': 'src/tools/wasiyyah-builder/wasiyyah-builder-try.tsx',
       'faraid-explainer': 'src/tools/faraid-explainer/faraid-explainer-try.tsx',
       'purification-ledger': 'src/tools/purification-ledger/purification-ledger-try.tsx',
+      'khatmah-blueprint': 'src/tools/khatmah-blueprint/khatmah-blueprint-try.tsx',
+      'traveler-companion': 'src/tools/traveler-companion/traveler-companion-try.tsx',
+      'ibadah-printables': 'src/tools/ibadah-printables/ibadah-printables-try.tsx',
     }
     for (const [slug, file] of Object.entries(files)) {
       const source = readFileSync(file, 'utf-8')
