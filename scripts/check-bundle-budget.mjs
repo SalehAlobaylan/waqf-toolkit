@@ -44,20 +44,24 @@ try {
   process.exit(1)
 }
 
-// 1. The editor route chunk (the try route) plus the tools chunk it pulls in.
-const editorChunk = files.find((name) => name.startsWith('tools._slug_.try-'))
+// 1. The tool route shell plus the largest individual lazy tool chunk.
+const routeChunk = files.find((name) => /^tools\._slug-[^.]*\.js$/.test(name))
 const toolsChunk = files.find((name) => /^tools-[^.]*\.js$/.test(name))
-if (!editorChunk) {
-  fail('editor route chunk not found in the build output.')
+const cardStudioChunk = files.find((name) => /^card-studio-try-[^.]*\.js$/.test(name))
+if (!routeChunk) {
+  fail('tool route chunk (tools._slug-*.js) not found in the build output.')
 } else {
-  const editorKb = gzKb(join(CLIENT, editorChunk))
+  const routeKb = gzKb(join(CLIENT, routeChunk))
   const toolsKb = toolsChunk ? gzKb(join(CLIENT, toolsChunk)) : 0
-  const totalKb = editorKb + toolsKb
+  const cardKb = cardStudioChunk ? gzKb(join(CLIENT, cardStudioChunk)) : 0
+  const totalKb = routeKb + toolsKb + cardKb
   const status = totalKb <= BUDGET_KB.registryGzipKb ? '✓' : '✗'
   console.log(
-    `${status} editor route: ${totalKb.toFixed(1)} kB gzip (try ${editorKb.toFixed(1)} + tools ${toolsKb.toFixed(1)}) / ${BUDGET_KB.registryGzipKb} kB budget`,
+    `${status} tool route + Card Studio: ${totalKb.toFixed(1)} kB gzip (route ${routeKb.toFixed(1)} + shared ${toolsKb.toFixed(1)} + card-studio ${cardKb.toFixed(1)}) / ${BUDGET_KB.registryGzipKb} kB budget`,
   )
-  if (totalKb > BUDGET_KB.registryGzipKb) fail(`editor route is ${totalKb.toFixed(1)} kB gzip`)
+  if (totalKb > BUDGET_KB.registryGzipKb) {
+    fail(`tool route + Card Studio is ${totalKb.toFixed(1)} kB gzip`)
+  }
 }
 
 // 2. Quran data must stay split per surah — one big JSON would defeat the point.

@@ -1,13 +1,10 @@
-import type { ComponentType } from 'react'
-import QiblaTry from './qibla-finder/qibla-try'
-import AdhkarTry from './adhkar-companion/adhkar-try'
-import PrayerTimesTry from './prayer-times/prayer-times-try'
-import HijriConverterTry from './hijri-converter/hijri-converter-try'
-import ZakatCalculatorTry from './zakat-calculator/zakat-calculator-try'
-import CardStudioTry from './card-studio/card-studio-try'
+import { lazy, type ComponentType } from 'react'
 
 /**
  * Runnable tool components, keyed by catalog slug.
+ *
+ * Each tool is lazily loaded so visiting one tool never pulls the bundle of
+ * the other five (e.g. Card Studio's canvas renderer or Adhkar's dataset).
  *
  * Components only. *Shape* — template, panes, source directory — lives in
  * `@/lib/panes` (`TOOL_LAYOUTS`), which each tool also reads, so a tool can
@@ -19,10 +16,11 @@ import CardStudioTry from './card-studio/card-studio-try'
  * `data/tools.test.ts` keeps the two maps in step.
  */
 export const TOOL_COMPONENTS: Record<string, ComponentType> = {
-  'adhkar-companion': AdhkarTry,
-  'qibla-finder': QiblaTry,
-  'prayer-times-widget': PrayerTimesTry,
-  'hijri-converter': HijriConverterTry,
-  'zakat-calculator': ZakatCalculatorTry,
-  'card-studio': CardStudioTry,
+  'adhkar-companion': lazy(() => import('./adhkar-companion/adhkar-try')),
+  'qibla-finder': lazy(() => import('./qibla-finder/qibla-try')),
+  'prayer-times-widget': lazy(() => import('./prayer-times/prayer-times-try')),
+  'hijri-converter': lazy(() => import('./hijri-converter/hijri-converter-try')),
+  'zakat-calculator': lazy(() => import('./zakat-calculator/zakat-calculator-try')),
+  'card-studio': lazy(() => import('./card-studio/card-studio-try')),
 }
+
