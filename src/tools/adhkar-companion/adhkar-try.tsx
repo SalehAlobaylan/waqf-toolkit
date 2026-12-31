@@ -466,6 +466,36 @@ export default function AdhkarTry() {
     : 0
   const featuredDone = featured ? isDone(featuredCount, featured.target) : false
 
+  // Global keyboard shortcuts: Space counts/advances, arrows step prev/next.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (exportDuaaId !== null || allDone || !featured) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target) {
+        const tag = target.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A' || target.isContentEditable) {
+          return
+        }
+      }
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (featuredDone) goNext()
+        else step(featured.id, 1)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        if (locale === 'ar') goPrev()
+        else goNext()
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        if (locale === 'ar') goNext()
+        else goPrev()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
   const layout = TOOL_LAYOUTS['adhkar-companion']
 
   return (
@@ -540,8 +570,13 @@ export default function AdhkarTry() {
           </div>
 
           <div className="px-5 py-6 text-center sm:px-8">
-            <div aria-hidden="true">
-              <svg viewBox="0 0 120 120" className="mx-auto h-24 w-24">
+            <button
+              type="button"
+              onClick={() => (featuredDone ? goNext() : step(featured.id, 1))}
+              aria-label={featuredDone ? a.nextDhikr : fill(a.tapHint, { count: featuredCount, target: featured.target })}
+              className={`mx-auto block cursor-pointer rounded-full transition-transform duration-150 hover:scale-[1.03] active:scale-95 motion-reduce:transition-none ${FOCUS_RING}`}
+            >
+              <svg viewBox="0 0 120 120" className="mx-auto h-24 w-24" aria-hidden="true">
                 <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-line" />
                 <circle
                   cx="60"
@@ -566,7 +601,7 @@ export default function AdhkarTry() {
                   {num(featured.target - Math.min(featuredCount, featured.target))}
                 </text>
               </svg>
-            </div>
+            </button>
             <p
               dir="rtl"
               lang="ar"
@@ -638,6 +673,20 @@ export default function AdhkarTry() {
               </Button>
             </div>
           </div>
+          {(copied || copyFailed || imgFailed) && (
+            <div className="border-t border-line/60 px-5 py-2 text-center">
+              {(copied || copyFailed) && (
+                <p className="text-xs text-muted" role="status">
+                  {copied ? a.copied : a.copyFailed}
+                </p>
+              )}
+              {imgFailed && (
+                <p className="text-xs text-red-700" role="alert">
+                  {a.imageFailed}
+                </p>
+              )}
+            </div>
+          )}
         </article>
       ) : (
         <div className="rounded-2xl border border-line/70 px-5 py-8 text-center print:hidden">
@@ -769,154 +818,7 @@ export default function AdhkarTry() {
         </ol>
       )}
 
-      {/* Keep & share */}
-      <section className="border-t border-line/60 pt-5 print:hidden" aria-label={a.keepShareTitle}>
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={vault.autosave}
-            onChange={(e) => {
-              vault.setAutosave(e.target.checked)
-              setConfirmClear(false)
-            }}
-            className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
-          />
-          <span className="text-xs leading-5">
-            <span className="font-semibold text-ink">{a.saveOnDevice}</span>{' '}
-            <span className="text-muted">
-              {a.localOnly} · {a.autosaveNote}
-            </span>
-          </span>
-        </label>
-        <p className="mt-2 text-xs leading-5 text-muted">{a.dayResetNote}</p>
-        <div className="mt-3 border-t border-line/60 pt-3">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="text-[11px] font-semibold text-muted">{a.printLayout}</span>
-            <div className="flex items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={a.printLayout}>
-              {(['booklet', 'checklist'] as const satisfies PrintLayout[]).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  aria-pressed={prefs.printLayout === l}
-                  onClick={() => setPrefs({ ...prefs, printLayout: l })}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${FOCUS_RING} ${
-                    prefs.printLayout === l ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
-                  }`}
-                >
-                  {l === 'booklet' ? a.layoutBooklet : a.layoutChecklist}
-                </button>
-              ))}
-            </div>
-            <span className="text-[11px] font-semibold text-muted">{a.printPaper}</span>
-            <div className="flex items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={a.printPaper}>
-              {(['a4', 'a5'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={prefs.printPaper === p}
-                  onClick={() => setPrefs({ ...prefs, printPaper: p })}
-                  dir="ltr"
-                  className={`rounded-full px-3 py-1 font-mono-ui text-xs font-bold ${FOCUS_RING} ${
-                    prefs.printPaper === p ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
-                  }`}
-                >
-                  {p.toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <span className="text-[11px] font-semibold text-muted">{a.printCover}</span>
-            <div className="flex items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={a.printCover}>
-              {(['band', 'light'] as const).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={prefs.printCover === c}
-                  onClick={() => setPrefs({ ...prefs, printCover: c })}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${FOCUS_RING} ${
-                    prefs.printCover === c ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
-                  }`}
-                >
-                  {c === 'band' ? a.coverBand : a.coverLight}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="mt-1 text-[11px] text-muted">{a.paperA5Hint}</p>
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
-            <label className="inline-flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={prefs.printMeanings}
-                onChange={(e) => setPrefs({ ...prefs, printMeanings: e.target.checked })}
-                className="h-4 w-4 accent-[var(--color-accent)]"
-              />
-              {a.printMeanings}
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={prefs.printSources}
-                onChange={(e) => setPrefs({ ...prefs, printSources: e.target.checked })}
-                className="h-4 w-4 accent-[var(--color-accent)]"
-              />
-              {a.printSources}
-            </label>
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="outline" onClick={copyTodayJson} className="px-4 py-2 text-xs" data-testid="button-adhkar-copy-json">
-            {a.copyJson}
-          </Button>
-          <Button variant="outline" onClick={printBooklet} className="px-4 py-2 text-xs" data-testid="button-adhkar-print">
-            {a.print}
-          </Button>
-          <Button
-            variant="outline"
-              onClick={() => void openExport(null)}
-              disabled={rendering || visible.length === 0}
-              className="px-5 py-2.5 text-xs"
-              data-testid="button-adhkar-export-image"
-            >
-              {rendering ? a.imageRendering : a.exportImage}
-          </Button>
-        </div>
-        {(copied || copyFailed) && (
-          <p className="mt-2 text-xs" role="status">
-            {copied ? a.copied : a.copyFailed}
-          </p>
-        )}
-        {imgFailed && (
-          <p className="mt-2 text-xs text-red-700" role="alert">
-            {a.imageFailed}
-          </p>
-        )}
-      </section>
 
-      {/* Reset */}
-      <div className="flex flex-wrap gap-2 print:hidden">
-        <Button
-          variant="ghost"
-          onClick={() => {
-            vault.resetToday()
-            setConfirmClear(false)
-            setStatus(null)
-          }}
-          disabled={progress.counted === 0}
-          className="px-4 py-2 text-xs"
-        >
-          {a.resetToday}
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            if (confirmClear) clearEverything()
-            else armClear()
-          }}
-          className="px-4 py-2 text-xs"
-        >
-          {confirmClear ? a.confirmClear : a.clearAll}
-        </Button>
-      </div>
 
       {/* Custom */}
       <div className="rounded-2xl border border-line/70 px-5 py-4 print:hidden">
@@ -1048,10 +950,10 @@ export default function AdhkarTry() {
       </div>
       </Workspace.Pane>
 
-      {/* Inspector: display settings for the card and the export. */}
-      <Workspace.Pane id="inspector" label={a.displayTitle}>
+      {/* Inspector: display, storage, and print/export settings. */}
+      <Workspace.Pane id="inspector" label={a.displayTitle} className="space-y-3">
       {/* Display options */}
-      <details open className="rounded-2xl border border-line/70 px-5 py-3 print:hidden">
+      <details open className="rounded-2xl border border-line/70 px-4 py-3 print:hidden">
         <summary className={`cursor-pointer text-xs font-semibold text-muted ${FOCUS_RING} rounded`}>
           {a.displayTitle}
         </summary>
@@ -1104,6 +1006,152 @@ export default function AdhkarTry() {
             />
             {a.wakeLockLabel}
           </label>
+        </div>
+      </details>
+
+      {/* Storage & reset */}
+      <details open className="rounded-2xl border border-line/70 px-4 py-3 print:hidden">
+        <summary className={`cursor-pointer text-xs font-semibold text-muted ${FOCUS_RING} rounded`}>
+          {a.keepShareTitle}
+        </summary>
+        <div className="mt-3 space-y-3">
+          <label className="flex cursor-pointer items-start gap-2.5">
+            <input
+              type="checkbox"
+              checked={vault.autosave}
+              onChange={(e) => {
+                vault.setAutosave(e.target.checked)
+                setConfirmClear(false)
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+            />
+            <span className="text-xs leading-5">
+              <span className="font-semibold text-ink">{a.saveOnDevice}</span>{' '}
+              <span className="text-muted">
+                {a.localOnly} · {a.autosaveNote}
+              </span>
+            </span>
+          </label>
+          <p className="text-[11px] leading-4 text-muted">{a.dayResetNote}</p>
+          <div className="flex flex-wrap gap-2 border-t border-line/60 pt-2.5">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                vault.resetToday()
+                setConfirmClear(false)
+                setStatus(null)
+              }}
+              disabled={progress.counted === 0}
+              className="px-3 py-1.5 text-xs"
+            >
+              {a.resetToday}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                if (confirmClear) clearEverything()
+                else armClear()
+              }}
+              className="px-3 py-1.5 text-xs"
+            >
+              {confirmClear ? a.confirmClear : a.clearAll}
+            </Button>
+          </div>
+        </div>
+      </details>
+
+      {/* Print booklet & JSON export */}
+      <details className="rounded-2xl border border-line/70 px-4 py-3 print:hidden">
+        <summary className={`cursor-pointer text-xs font-semibold text-muted ${FOCUS_RING} rounded`}>
+          {a.print}
+        </summary>
+        <div className="mt-3 space-y-3">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-muted">{a.printLayout}</span>
+              <div className="flex items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={a.printLayout}>
+                {(['booklet', 'checklist'] as const satisfies PrintLayout[]).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    aria-pressed={prefs.printLayout === l}
+                    onClick={() => setPrefs({ ...prefs, printLayout: l })}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${FOCUS_RING} ${
+                      prefs.printLayout === l ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
+                    }`}
+                  >
+                    {l === 'booklet' ? a.layoutBooklet : a.layoutChecklist}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-muted">{a.printPaper}</span>
+              <div className="flex items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={a.printPaper}>
+                {(['a4', 'a5'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={prefs.printPaper === p}
+                    onClick={() => setPrefs({ ...prefs, printPaper: p })}
+                    dir="ltr"
+                    className={`rounded-full px-2.5 py-1 font-mono-ui text-xs font-bold ${FOCUS_RING} ${
+                      prefs.printPaper === p ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
+                    }`}
+                  >
+                    {p.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-muted">{a.printCover}</span>
+              <div className="flex items-center gap-1 rounded-full border border-line/80 p-1" role="group" aria-label={a.printCover}>
+                {(['band', 'light'] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={prefs.printCover === c}
+                    onClick={() => setPrefs({ ...prefs, printCover: c })}
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${FOCUS_RING} ${
+                      prefs.printCover === c ? 'bg-accent text-paper' : 'text-muted hover:text-accent'
+                    }`}
+                  >
+                    {c === 'band' ? a.coverBand : a.coverLight}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="text-[11px] leading-4 text-muted">{a.paperA5Hint}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={prefs.printMeanings}
+                onChange={(e) => setPrefs({ ...prefs, printMeanings: e.target.checked })}
+                className="h-4 w-4 accent-[var(--color-accent)]"
+              />
+              {a.printMeanings}
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={prefs.printSources}
+                onChange={(e) => setPrefs({ ...prefs, printSources: e.target.checked })}
+                className="h-4 w-4 accent-[var(--color-accent)]"
+              />
+              {a.printSources}
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2 border-t border-line/60 pt-2.5">
+            <Button variant="outline" onClick={printBooklet} className="px-3.5 py-1.5 text-xs" data-testid="button-adhkar-print">
+              {a.print}
+            </Button>
+            <Button variant="outline" onClick={copyTodayJson} className="px-3.5 py-1.5 text-xs" data-testid="button-adhkar-copy-json">
+              {a.copyJson}
+            </Button>
+          </div>
         </div>
       </details>
 
