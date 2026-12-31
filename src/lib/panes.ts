@@ -110,4 +110,19 @@ export const TOOL_LAYOUTS: Record<string, ToolLayout> = {
     panes: ['stage', 'panel'],
     dir: 'family-khatmah',
   },
+  'mosque-publisher': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'mosque-publisher',
+  },
+  'khutbah-studio': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'khutbah-studio',
+  },
+  'murajaah-planner': {
+    template: 'app',
+    panes: ['stage', 'panel'],
+    dir: 'murajaah-planner',
+  },
 }
