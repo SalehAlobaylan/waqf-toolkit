@@ -20,6 +20,9 @@
   <url><loc>https://waqf-toolkit.vercel.app/en/tools/quran-verifier</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/en/tools/citation-studio</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/en/tools/family-khatmah</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/en/tools/mosque-publisher</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/en/tools/khutbah-studio</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/en/tools/murajaah-planner</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/contribute</loc></url>
@@ -40,4 +43,7 @@
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools/quran-verifier</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools/citation-studio</loc></url>
   <url><loc>https://waqf-toolkit.vercel.app/ar/tools/family-khatmah</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/ar/tools/mosque-publisher</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/ar/tools/khutbah-studio</loc></url>
+  <url><loc>https://waqf-toolkit.vercel.app/ar/tools/murajaah-planner</loc></url>
 </urlset>

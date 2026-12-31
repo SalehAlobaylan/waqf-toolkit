@@ -25,5 +25,8 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   'quran-verifier': lazy(() => import('./quran-verifier/quran-verifier-try')),
   'citation-studio': lazy(() => import('./citation-studio/citation-studio-try')),
   'family-khatmah': lazy(() => import('./family-khatmah/family-khatmah-try')),
+  'mosque-publisher': lazy(() => import('./mosque-publisher/mosque-publisher-try')),
+  'khutbah-studio': lazy(() => import('./khutbah-studio/khutbah-studio-try')),
+  'murajaah-planner': lazy(() => import('./murajaah-planner/murajaah-planner-try')),
 }
 

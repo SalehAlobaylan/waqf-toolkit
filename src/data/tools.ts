@@ -563,6 +563,93 @@ export const TOOLS: Tool[] = [
     featured: false,
     updatedAt: '2026-12-31',
   },
+  {
+    slug: 'mosque-publisher',
+    name: 'Mosque Screen & Notice Publisher',
+    shortDescription:
+      'Design 16:9 hallway TV boards and 1:1 WhatsApp notices with built-in distance readability checks.',
+    description:
+      'Creates unified iqamah boards, lecture announcements, and Jumuah notices for 16:9 mosque TVs (1920×1080 with 5% overscan safe margin) and 1:1 WhatsApp squares (1080×1080), complete with viewing-distance legibility auditing.',
+    category: 'Media',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript', 'Canvas API'],
+    processing: 'browser',
+    processingNote:
+      'Slides and PNG exports are rendered directly in your browser — nothing is uploaded.',
+    translations: {
+      ar: {
+        name: 'ناشر شاشة وإعلانات المسجد',
+        shortDescription:
+          'صمّم شرائح شاشات المسجد 16:9 ونسخة الواتساب 1:1 مع فحص فوري للوضوح من مسافة المصلى.',
+        description:
+          'يبني جداول الإقامة وإعلانات الدروس وتنبيهات الجمعة بمقاس 16:9 لشاشات المساجد (مع هامش أمان 5%) ونسخة مربعة 1:1 لقروبات الواتساب، مع فحص آلي لحجم الخط والتباين لمسافة 3–8 أمتار.',
+        processingNote:
+          'تُصمَّم الشرائح وتُصدَّر صور PNG بالكامل داخل متصفحك — لا يُرفع أي شيء.',
+      },
+    },
+    supportedFormats: ['PNG', 'PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'khutbah-studio',
+    name: 'Khutbah Composer & Pulpit Timer',
+    shortDescription:
+      'Draft two-part Friday khutbahs with dual-cadence Arabic + Quran timing, large-print pulpit view, and WhatsApp summary.',
+    description:
+      'Estimates delivery duration separately for MSA oratory (accounting for long Arabic words), slower Quran tartil, and the sitting pause between the two khutbahs. Includes a distraction-free pulpit read view and one-click congregation summary.',
+    category: 'Documents',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'Your khutbah draft stays strictly in your browser memory — nothing is sent to any server.',
+    translations: {
+      ar: {
+        name: 'استوديو الخطبة ومؤقّت المنبر',
+        shortDescription:
+          'أعدّ خطبة الجمعة بحساب زمني مزدوج للخطابة والترتيل، ووضع قراءة للمنبر وملخص واتساب للمصلين.',
+        description:
+          'يحسب زمن الإلقاء بدقة مراعياً إيقاع الفصحى وكلماتها الطويلة وإيقاع ترتيل الآيات وجلسة الاستراحة بين الخطبتين، مع وضع قراءة مريح بخط كبير للطباعة أو الجهاز وملخص فوري للمصلين.',
+        processingNote:
+          'تبقى مسودة خطبتك داخل ذاكرة متصفحك فقط — لا تُرسل لأي خادم.',
+      },
+    },
+    supportedFormats: ['TXT', 'PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
+  {
+    slug: 'murajaah-planner',
+    name: 'Hifz & Murajaah Planner',
+    shortDescription:
+      'Build a sustainable Quran memorization & review schedule (Al-Husun al-Khamsah or Classic) with burnout guards and .ics export.',
+    description:
+      'Balances new memorization, near-past consolidation, and far-past cumulative review with configurable rest days, daily time-budget burnout warnings, and one-click calendar (.ics) export.',
+    category: 'Everyday',
+    status: 'experimental',
+    license: 'Apache-2.0',
+    stack: ['TypeScript'],
+    processing: 'browser',
+    processingNote:
+      'Your memorization progress and schedule are computed locally in your browser — no account or server.',
+    translations: {
+      ar: {
+        name: 'مخطّط الحفظ والمراجعة الذكي',
+        shortDescription:
+          'ابنِ جدول حفظ ومراجعة متوازن (الحصون الخمسة أو الكلاسيكية) مع إنذار الإرهاق وتصدير للتقويم.',
+        description:
+          'يوازن بين الحفظ الجديد والماضي القريب والماضي البعيد التراكمي مع أيام راحة وتدارك، وتنبيه عند تجاوز وقتك اليومي المتاح، وتصدير فوري لملف تقويم (.ics).',
+        processingNote:
+          'تُحسب خطتك ورصيد حفظك محلياً داخل متصفحك — بلا حساب وبلا خادم.',
+      },
+    },
+    supportedFormats: ['ICS', 'PDF'],
+    featured: false,
+    updatedAt: '2026-12-31',
+  },
 ]
 
 export function getTool(slug: string): Tool | undefined {

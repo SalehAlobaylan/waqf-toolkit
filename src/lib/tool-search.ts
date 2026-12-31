@@ -53,6 +53,11 @@ export function filterNavTools(tools: Tool[], query: string): Tool[] {
         TOOL_KEYWORDS[tool.slug] ?? '',
       ].join(' '),
     )
-    return tokens.every((token) => haystack.includes(token))
+    const words = haystack.split(/[^a-z0-9\u0600-\u06FF]+/).filter(Boolean)
+    return tokens.every((token) =>
+      /^[a-z0-9]+$/.test(token)
+        ? words.some((word) => word.startsWith(token))
+        : haystack.includes(token),
+    )
   })
 }
