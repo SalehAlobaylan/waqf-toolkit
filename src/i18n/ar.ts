@@ -492,6 +492,8 @@ export const ar: Dictionary = {
     tabQuote: 'من كلام العلماء',
     duaPickerHint: 'مجموعة مختارة من حصن المسلم. المصادر مرشّحة بانتظار مراجعة علمية.',
     duaSearchPlaceholder: 'ابحث في الأدعية…',
+    duaCategoryLabel: 'تصنيف الأدعية',
+    duaCategoryAll: 'الكل',
     duaEmpty: 'لا نتائج — جرّب كلمة أقصر.',
     duaAdd: 'أضف',
     ayahPickerHint: 'النص العثماني من تنزيل، كما هو. تظهر البسملة فوق الآية الأولى.',

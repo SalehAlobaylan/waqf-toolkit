@@ -34,6 +34,14 @@ function only(parts: (CardBlockSpec | null)[]): CardBlockSpec[] {
 
 export const OCCASIONS: Occasion[] = [
   {
+    id: 'jawami',
+    nameEn: 'Comprehensive',
+    nameAr: 'جوامع الدعاء',
+    hintEn: 'Prophetic supplications that gather the good of this world and the next.',
+    hintAr: 'من جوامع دعاء النبي ﷺ لخيري الدنيا والآخرة.',
+    blocks: only([dua('huda-tuqa-afaf'), dua('muqallib-al-qulub'), dua('ighfir-warham-wahdini')]),
+  },
+  {
     id: 'morning',
     nameEn: 'Morning',
     nameAr: 'الصباح',
@@ -58,8 +66,16 @@ export const OCCASIONS: Occasion[] = [
     nameEn: 'Forgiveness',
     nameAr: 'المغفرة',
     hintEn: 'Seeking pardon — the master supplication and refuge.',
-    hintAr: 'طلب المغفرة — سيد الاستغفار والاستعاذة.',
-    blocks: only([dua('sayyid-istighfar'), dua('audhu-kalimatillah')]),
+    hintAr: 'طلب المغفرة — سيد الاستغفار والعفو.',
+    blocks: only([dua('sayyid-istighfar'), dua('innaka-afuwwun')]),
+  },
+  {
+    id: 'distress',
+    nameEn: 'Relief',
+    nameAr: 'تفريج الكرب',
+    hintEn: 'Prophetic supplications for ease and relief from anxiety.',
+    hintAr: 'أدعية نبوية لتفريج الكرب والهم.',
+    blocks: only([dua('rahmataka-arju'), dua('karb-azim-halim')]),
   },
   {
     id: 'tasbeeh',
@@ -75,15 +91,15 @@ export const OCCASIONS: Occasion[] = [
     nameAr: 'بعد الصلاة',
     hintEn: 'Remembrance recited when the prayer ends.',
     hintAr: 'أذكار تُقال عند السلام من الصلاة.',
-    blocks: only([dua('subhanallah-wa-bihamdihi'), dua('raditu-billah')]),
+    blocks: only([dua('allahumma-a-inni'), dua('ilman-nafian')]),
   },
   {
     id: 'travel',
     nameEn: 'Travel',
     nameAr: 'السفر',
-    hintEn: 'A supplication for setting out.',
-    hintAr: 'دعاء لرحلة.',
-    blocks: only([ayah(2, 208), dua('bismillahilladhi')]),
+    hintEn: 'The Prophetic supplication for setting out on a journey.',
+    hintAr: 'دعاء السفر النبوي الصحيح.',
+    blocks: only([dua('safar-al-birr'), dua('bismillahilladhi')]),
   },
   {
     id: 'protection',
@@ -108,14 +124,6 @@ export const OCCASIONS: Occasion[] = [
     hintEn: 'The longest ayah — the typography stress test.',
     hintAr: 'أطول آية — اختبار أصعب للإخراج.',
     blocks: only([ayah(2, 282)]),
-  },
-  {
-    id: 'joy',
-    nameEn: 'Joy',
-    nameAr: 'الفرح',
-    hintEn: 'A reminder that happiness is with Allah.',
-    hintAr: 'تذكير بأن الفرح مع الله.',
-    blocks: only([dua('hasbiyallahu')]),
   },
 ]
 

@@ -502,6 +502,8 @@ export const en = {
     duaPickerHint:
       'Starter selection from Hisn al-Muslim. Citations are candidates pending domain review.',
     duaSearchPlaceholder: 'Search duas…',
+    duaCategoryLabel: 'Dua category',
+    duaCategoryAll: 'All',
     duaEmpty: 'Nothing matches — try a shorter word.',
     duaAdd: 'Add',
     ayahPickerHint:

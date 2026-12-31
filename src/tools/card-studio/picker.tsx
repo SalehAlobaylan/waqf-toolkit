@@ -4,7 +4,7 @@ import { Button, inputClasses } from '@/components/ui'
 import { matchesText } from './engine/search'
 import { canAddBlock, manualQuoteBlock } from './engine/blocks'
 import { localizeDigits, validateManualQuote } from './engine/resolve'
-import { HISN_DUAS, type DuaEntry } from './data/duas'
+import { DUA_CATEGORIES, HISN_DUAS, type DuaCategory, type DuaEntry } from './data/duas'
 import { CURATED_QUOTES, type CuratedQuote } from './data/quotes'
 import { OCCASIONS } from './data/occasions'
 import { SURAHS, type SurahText } from './data/quran'
@@ -261,6 +261,8 @@ function OccasionStrip({ onPick }: { onPick: (specs: CardBlockSpec[]) => void })
 
 /* -------------------------------------------------------------------- duas */
 
+const CATEGORY_BY_ID = new Map(DUA_CATEGORIES.map((cat) => [cat.id, cat]))
+
 function DuaResults({
   blocks,
   digits,
@@ -274,33 +276,113 @@ function DuaResults({
 }: TextPickerProps & { query: string; chosenKeys: Set<string>; locale: Locale }) {
   const { t } = useI18n()
   const c = t.cardStudio
-  const rows = useMemo(
-    () =>
-      HISN_DUAS.filter((dua) =>
-        matchesText(query, [dua.arabic, dua.titleEn, dua.titleAr, dua.source, dua.hisnRef]),
-      ),
-    [query],
-  )
+  const [category, setCategory] = useState<'all' | DuaCategory>('all')
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: HISN_DUAS.length }
+    for (const cat of DUA_CATEGORIES) {
+      counts[cat.id] = HISN_DUAS.filter((dua) => dua.categories.includes(cat.id)).length
+    }
+    return counts
+  }, [])
+
+  const rows = useMemo(() => {
+    const byCategory =
+      category === 'all'
+        ? HISN_DUAS
+        : HISN_DUAS.filter((dua) => dua.categories.includes(category))
+    return byCategory.filter((dua) => {
+      const catNames = dua.categories.flatMap((id) => {
+        const meta = CATEGORY_BY_ID.get(id)
+        return meta ? [meta.nameAr, meta.nameEn] : []
+      })
+      return matchesText(query, [
+        dua.arabic,
+        dua.titleEn,
+        dua.titleAr,
+        dua.source,
+        dua.hisnRef,
+        dua.hisnRefAr,
+        ...catNames,
+      ])
+    })
+  }, [query, category])
+
   return (
-    <ResultList empty={c.duaEmpty}>
-      {rows.map((dua: DuaEntry) => (
-        <ResultRow
-          key={dua.id}
-          chosen={chosenKeys.has(`dua:${dua.id}`)}
-          title={locale === 'ar' ? dua.titleAr : dua.titleEn}
-          arabic={dua.arabic}
-          meta={`${localizeDigits(dua.source, digits)} · ${locale === 'ar' ? dua.hisnRefAr : dua.hisnRef}`}
-          onToggle={() => toggle(
-            `dua:${dua.id}`,
-            blocks,
-            onOffer,
-            onRemove,
-            onStatus,
-            { id: newBlockId('dua'), kind: 'dua', duaId: dua.id },
-          )}
-        />
-      ))}
-    </ResultList>
+    <div className="space-y-3">
+      <div
+        role="group"
+        aria-label={c.duaCategoryLabel}
+        className="flex flex-wrap gap-1.5"
+      >
+        <button
+          type="button"
+          aria-pressed={category === 'all'}
+          onClick={() => setCategory('all')}
+          className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+            category === 'all'
+              ? 'border-accent bg-accent text-paper'
+              : 'border-line/80 bg-surface/70 text-muted hover:border-accent/40 hover:text-accent'
+          }`}
+        >
+          {c.duaCategoryAll}
+          <span className={`ms-1.5 font-mono-ui text-[10px] ${category === 'all' ? 'text-paper/80' : 'text-muted'}`}>
+            {localizeDigits(String(categoryCounts.all), digits)}
+          </span>
+        </button>
+        {DUA_CATEGORIES.map((cat) => {
+          const active = category === cat.id
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setCategory(cat.id)}
+              className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+                active
+                  ? 'border-accent bg-accent text-paper'
+                  : 'border-line/80 bg-surface/70 text-muted hover:border-accent/40 hover:text-accent'
+              }`}
+            >
+              {locale === 'ar' ? cat.nameAr : cat.nameEn}
+              <span className={`ms-1.5 font-mono-ui text-[10px] ${active ? 'text-paper/80' : 'text-muted'}`}>
+                {localizeDigits(String(categoryCounts[cat.id] ?? 0), digits)}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <ResultList empty={c.duaEmpty}>
+        {rows.map((dua: DuaEntry) => {
+          const primaryCat = CATEGORY_BY_ID.get(dua.categories[0])
+          return (
+            <ResultRow
+              key={dua.id}
+              chosen={chosenKeys.has(`dua:${dua.id}`)}
+              title={locale === 'ar' ? dua.titleAr : dua.titleEn}
+              arabic={dua.arabic}
+              meta={`${localizeDigits(dua.source, digits)} · ${locale === 'ar' ? dua.hisnRefAr : dua.hisnRef}`}
+              endAdornment={
+                category === 'all' && primaryCat ? (
+                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent">
+                    {locale === 'ar' ? primaryCat.nameAr : primaryCat.nameEn}
+                  </span>
+                ) : undefined
+              }
+              onToggle={() => toggle(
+                `dua:${dua.id}`,
+                blocks,
+                onOffer,
+                onRemove,
+                onStatus,
+                { id: newBlockId('dua'), kind: 'dua', duaId: dua.id },
+              )}
+            />
+          )
+        })}
+      </ResultList>
+    </div>
   )
 }
 
