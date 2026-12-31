@@ -82,19 +82,24 @@ and use them, no install (pattern: `src/tools/` registry). Compute-heavy
 features can delegate to cloud providers (speech separation, transcription,
 AI assistance) through our own server functions, with provider keys kept
 server-side and each tool disclosing exactly which services receive data.
-The catalog currently tracks ten utilities:
+The catalog currently tracks 6 runnable experimental tools and 8 archived utility specs:
 
 | Tool | Job | Status |
 |---|---|---|
-| Video Music Remover | Separate voice from background music in video | Experimental |
-| Subtitle Cleaner | Clean subtitle files without changing meaning | Experimental |
-| Image Metadata Remover | Remove hidden metadata from images | Planned |
-| Video Face Blur | Blur faces/screens/sensitive areas in video | Experimental |
-| PDF Merger | Merge and reorder PDFs | Planned |
-| PDF Page & Text Extractor | Split pages and extract text from PDFs | Planned |
-| Audio Trimmer & Converter | Trim and convert audio in the browser | Planned |
-| Image Redaction | Cover sensitive areas in screenshots | Planned |
-| Prayer Times Widget | Prayer times with fully documented methodology | Planned |
+| Qibla Finder | Great-circle true-north bearing to the Kaaba | Experimental |
+| Prayer Times Calculator | Prayer times with documented methodology & adjustments | Experimental |
+| Hijri–Gregorian Converter | Bidirectional Umm al-Qura and Civil calendar conversion | Experimental |
+| Zakat Calculator | Decimal-precise Zakat worksheet with gold/silver nisab | Experimental |
+| Adhkar Companion | Morning/evening adhkar counter, card export, and print booklet | Experimental |
+| Card Studio | Compose Quran, dua, and quote cards across 23 templates | Experimental |
+| Video Music Remover | Separate voice from background music in video | Archived |
+| Subtitle Cleaner | Clean subtitle files without changing meaning | Archived |
+| Image Metadata Remover | Remove hidden metadata from images | Archived |
+| Video Face Blur | Blur faces/screens/sensitive areas in video | Archived |
+| PDF Merger | Merge and reorder PDFs | Archived |
+| PDF Page & Text Extractor | Split pages and extract text from PDFs | Archived |
+| Audio Trimmer & Converter | Trim and convert audio in the browser | Archived |
+| Image Redaction | Cover sensitive areas in screenshots | Archived |
 
 Every planned/experimental item has a public tracking issue; progress happens
 in the open.
