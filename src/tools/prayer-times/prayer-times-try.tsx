@@ -695,20 +695,28 @@ export default function PrayerTimesTry() {
                   }))}
                 />
               </div>
-              <div className="rounded-xl bg-accent-soft/20 px-4 py-3">
-                <p className="text-xs leading-5 text-muted">
-                  <span className="font-semibold text-ink">{t.prayerTimes.methodLabel}:</span> {methodDisplayName} • {t.prayerTimes.methodSource}: {methodMeta?.source ?? result.meta.method.source} • {t.prayerTimes.asrLabel}:{' '}
-                  {result.meta.asrJuristic === 'hanafi' ? t.prayerTimes.asrHanafi : t.prayerTimes.asrStandard} • {t.prayerTimes.highLatLabel}:{' '}
-                  {t.prayerTimes.highLatOptions[result.meta.highLatRule === 'middle-of-night' ? 'middleOfNight' : result.meta.highLatRule === 'one-seventh' ? 'oneSeventh' : result.meta.highLatRule === 'angle-based' ? 'angleBased' : 'none']}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-muted" dir="ltr">
-                  {result.meta.latitude.toFixed(4)}, {result.meta.longitude.toFixed(4)} • {result.meta.timeZone} •{' '}
-                  {Object.entries(result.meta.adjustments)
-                    .filter(([, v]) => v !== 0)
-                    .map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`)
-                    .join(', ') || t.prayerTimes.noAdjustments}
-                </p>
-              </div>
+              <details className="group rounded-xl border border-line/60 bg-surface/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted">
+                  <span className="truncate">
+                    <span className="font-semibold text-ink">{methodDisplayName}</span> ·{' '}
+                    {result.meta.asrJuristic === 'hanafi' ? t.prayerTimes.asrHanafi : t.prayerTimes.asrStandard}
+                  </span>
+                  <span className="shrink-0 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div className="space-y-1 border-t border-line/60 px-4 py-3 text-xs leading-5 text-muted">
+                  <p>
+                    {t.prayerTimes.methodSource}: {methodMeta?.source ?? result.meta.method.source} · {t.prayerTimes.highLatLabel}:{' '}
+                    {t.prayerTimes.highLatOptions[result.meta.highLatRule === 'middle-of-night' ? 'middleOfNight' : result.meta.highLatRule === 'one-seventh' ? 'oneSeventh' : result.meta.highLatRule === 'angle-based' ? 'angleBased' : 'none']}
+                  </p>
+                  <p className="font-mono-ui text-[11px]" dir="ltr">
+                    {result.meta.latitude.toFixed(4)}, {result.meta.longitude.toFixed(4)} · {result.meta.timeZone} ·{' '}
+                    {Object.entries(result.meta.adjustments)
+                      .filter(([, v]) => v !== 0)
+                      .map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`)
+                      .join(', ') || t.prayerTimes.noAdjustments}
+                  </p>
+                </div>
+              </details>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={handleCopyLink} className="px-4! py-2! text-xs" data-testid="button-copy-link">
                   {copiedLink ? `✓ ${t.prayerTimes.copiedLink}` : t.prayerTimes.copyLink}

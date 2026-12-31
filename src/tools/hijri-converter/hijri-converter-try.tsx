@@ -331,51 +331,57 @@ export default function HijriConverterTry() {
         </div>
         <div data-testid="result-hijri">
           {gregToHijri && gregToHijri.ok ? (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="eyebrow text-accent">{t.hijri.resultTitle}</span>
-                <span className="font-mono-ui text-xs text-muted" dir="ltr">
-                  {gregStr} → {gregToHijri.hijri.year}-{String(gregToHijri.hijri.month).padStart(2, '0')}-{String(gregToHijri.hijri.day).padStart(2, '0')} • {gregToHijri.variant}
-                </span>
-              </div>
-              <div className="grid gap-4 @lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.85fr)] @lg:items-start">
-                <div>
-                  <p className="eyebrow text-muted">{t.hijri.hijriLabel}</p>
-                  <p
-                    className="mt-3 font-display text-[36px] font-semibold leading-none tracking-tight sm:text-[42px]"
-                    data-testid="value-hijri-output"
-                    dir={locale === 'ar' ? 'rtl' : 'ltr'}
-                  >
-                    {gregHijriFormatted}
-                  </p>
-                  <p className="mt-4 text-xs leading-5 text-muted" dir="ltr">
-                    {variant === 'islamic-umalqura' ? t.hijri.umalqura : t.hijri.civil} • {gregToHijri.variantVersion} • JDN {formatNumber(gregToHijri.jdn, numbering, locale)} •{' '}
-                    {locale === 'ar' ? weekdaysAr[gregToHijri.hijri.weekday] : weekdaysEn[gregToHijri.hijri.weekday]} • {t.hijri.monthLength}: {formatNumber(gregToHijri.hijri.monthLength, numbering, locale)}
-                  </p>
-                  <p className="mt-2 text-[11px] leading-4 text-muted">{t.hijri.variantNote}</p>
+            <div className="space-y-4">
+              <div className="glass-card rounded-2xl border border-accent/25 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="eyebrow text-accent">{t.hijri.hijriLabel}</span>
+                  <span className="font-mono-ui text-xs text-muted" dir="ltr">
+                    {gregStr}
+                  </span>
                 </div>
-                <div className="rounded-2xl border border-line/60 bg-surface p-5">
-                  <p className="eyebrow text-muted">{t.hijri.detailsTitle}</p>
-                  <p className="mt-3 font-mono-ui text-xs leading-5 break-all" dir="ltr">
-                    {gregToHijri.variant} / {gregToHijri.variantVersion}
-                    <br />
-                    JDN {gregToHijri.jdn} • {gregToHijri.timeZone}
-                  </p>
-                  <p className="mt-3 text-[11px] leading-4 text-muted">{t.hijri.dayStartNote}</p>
+                <p
+                  className="mt-2.5 font-display text-[32px] font-semibold leading-tight tracking-tight @lg:text-[42px]"
+                  data-testid="value-hijri-output"
+                  dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                >
+                  {gregHijriFormatted}
+                </p>
+                <p className="mt-2 text-xs leading-5 text-muted">
+                  {locale === 'ar' ? weekdaysAr[gregToHijri.hijri.weekday] : weekdaysEn[gregToHijri.hijri.weekday]} ·{' '}
+                  {variant === 'islamic-umalqura' ? t.hijri.umalqura : t.hijri.civil} ·{' '}
+                  {t.hijri.monthLength}: {formatNumber(gregToHijri.hijri.monthLength, numbering, locale)}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Button variant="primary" onClick={handleCopyDate} className="px-4! py-2! text-xs" data-testid="button-hijri-copy-date">
+                    {copied === 'date' ? `✓ ${t.hijri.copied}` : t.hijri.copyDate}
+                  </Button>
+                  <Button variant="outline" onClick={handleCopyJson} className="px-3.5! py-2! text-xs" data-testid="button-hijri-copy-json">
+                    {copied === 'json' ? `✓ ${t.hijri.copied}` : t.hijri.copyJson}
+                  </Button>
+                  <Button variant="outline" onClick={handleCopyCsv} className="px-3.5! py-2! text-xs" data-testid="button-hijri-copy-csv">
+                    {copied === 'csv' ? `✓ ${t.hijri.copied}` : t.hijri.copyCsv}
+                  </Button>
+                  {copyFailed ? <span className="self-center text-xs font-medium text-danger">{t.hijri.copyFailed}</span> : null}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button variant="primary" onClick={handleCopyDate} className="px-5! py-2.5! text-xs" data-testid="button-hijri-copy-date">
-                  {copied === 'date' ? `✓ ${t.hijri.copied}` : t.hijri.copyDate}
-                </Button>
-                <Button variant="outline" onClick={handleCopyJson} className="px-5! py-2.5! text-xs" data-testid="button-hijri-copy-json">
-                  {copied === 'json' ? `✓ ${t.hijri.copied}` : t.hijri.copyJson}
-                </Button>
-                <Button variant="outline" onClick={handleCopyCsv} className="px-5! py-2.5! text-xs" data-testid="button-hijri-copy-csv">
-                  {copied === 'csv' ? `✓ ${t.hijri.copied}` : t.hijri.copyCsv}
-                </Button>
-                {copyFailed ? <span className="self-center text-xs font-medium text-danger">{t.hijri.copyFailed}</span> : null}
-              </div>
+
+              <details className="group rounded-xl border border-line/60 bg-surface/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-semibold text-muted">
+                  <span>{t.hijri.detailsTitle}</span>
+                  <span className="flex items-center gap-2 font-mono-ui text-[11px] font-normal" dir="ltr">
+                    <span>JDN {gregToHijri.jdn}</span>
+                    <span className="transition-transform group-open:rotate-180">⌄</span>
+                  </span>
+                </summary>
+                <div className="space-y-1.5 border-t border-line/60 px-4 py-3 text-xs text-muted">
+                  <p className="font-mono-ui text-[11px] leading-5 break-all" dir="ltr">
+                    {gregToHijri.variant} / {gregToHijri.variantVersion} · JDN {gregToHijri.jdn} · {gregToHijri.timeZone}
+                  </p>
+                  <p className="text-[11px] leading-4">{t.hijri.dayStartNote}</p>
+                  <p className="text-[11px] leading-4">{t.hijri.variantNote}</p>
+                  <p className="text-[11px] leading-4 text-amber-800">{t.hijri.calculatedNote}</p>
+                </div>
+              </details>
             </div>
           ) : gregToHijri && !gregToHijri.ok ? (
             <div className="space-y-4" data-testid={`status-hijri-${gregToHijri.reason}`}>
@@ -460,10 +466,7 @@ export default function HijriConverterTry() {
                 </div>
                 <span className="ms-auto hidden text-[11px] text-muted @lg:inline">{t.hijri.variantAuthoritative}</span>
               </div>
-              <p className="flex items-center gap-1.5 text-[11px] leading-4 text-amber-800 @lg:hidden" role="note">
-                <AlertTriangleIcon className="h-3 w-3 shrink-0 text-amber-600" />
-                {t.hijri.calculatedNote}
-              </p>
+
               <label htmlFor={gregDateId} className="block">
                 <span className="mb-2 flex items-center justify-between text-sm font-semibold">
                   <span>{t.hijri.gregorianLabel}</span>
@@ -600,35 +603,7 @@ export default function HijriConverterTry() {
               </div>
             </div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (gregToHijri && gregToHijri.ok) {
-                  setHijriYear(String(gregToHijri.hijri.year))
-                  setHijriMonth(String(gregToHijri.hijri.month))
-                  setHijriDay(String(gregToHijri.hijri.day))
-                }
-              }}
-              className="px-4! py-2! text-xs"
-              data-testid="button-hijri-use-forward"
-            >
-              {t.hijri.useForward}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (hijriToGreg && hijriToGreg.ok) {
-                  const g = hijriToGreg.gregorian
-                  setGregStr(`${g.year}-${String(g.month).padStart(2, '0')}-${String(g.day).padStart(2, '0')}`)
-                }
-              }}
-              className="px-4! py-2! text-xs"
-              data-testid="button-hijri-use-reverse"
-            >
-              {t.hijri.applyToGregorian}
-            </Button>
-          </div>
+
       </Workspace.Pane>
 
       {/* Outside merged panel: advanced + note — subtle, not competing */}

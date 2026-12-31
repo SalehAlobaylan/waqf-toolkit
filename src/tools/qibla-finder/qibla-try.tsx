@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, useRef } from 'react'
 import { useI18n } from '@/i18n'
-import { Card, Button, Workspace, useWorkspaceDeferred } from '@/components/ui'
+import { Button, Workspace, useWorkspaceDeferred } from '@/components/ui'
 import { TOOL_LAYOUTS } from '@/lib/panes'
 import {
   ToolHero,
@@ -382,29 +382,13 @@ export default function QiblaTry() {
                 <p className="font-display text-4xl font-semibold tracking-tight" dir="ltr" data-testid="value-bearing">
                   {bearingText} <span className="text-xl font-medium text-muted">{cardinal}</span>
                 </p>
-                <p className="mt-2 max-w-sm text-xs leading-5 text-muted">{t.qibla.trueNorthNote}</p>
-                <p className="mt-2 max-w-sm text-[11px] leading-4 text-muted">{isLiveActive ? t.qibla.alignLive : t.qibla.alignStatic}</p>
-              </div>
-            </ToolHeroVisual>
-
-            <div className="space-y-3">
-              {!hasCompass && (
-                <div className="flex gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-3 backdrop-blur-xl" data-testid="banner-no-compass" role="alert">
-                  <AlertTriangleIcon className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-bold text-amber-900">{t.qibla.laptopTitle}</p>
-                    <p className="mt-1 text-xs leading-4 text-amber-800">{t.qibla.laptopBody}</p>
-                  </div>
-                </div>
-              )}
-              <Card className="p-4">
-                <p className="eyebrow text-muted">{t.qibla.distanceLabel}</p>
-                <p className="mt-1 text-sm font-semibold" dir="ltr">
-                  {result.distanceKm.toFixed(1)} {t.qibla.distanceUnit}
+                <p className="mt-1.5 text-xs font-medium text-muted">
+                  {t.qibla.distanceLabel}:{' '}
+                  <span className="font-mono-ui font-semibold text-ink" dir="ltr">
+                    {result.distanceKm.toFixed(1)} {t.qibla.distanceUnit}
+                  </span>
                 </p>
-                <p className="mt-2 text-xs leading-5 text-muted" dir="ltr">
-                  {t.qibla.kaabaLabel}: {KAABA.latitude}, {KAABA.longitude} ({KAABA.datum} v{KAABA.version})
-                </p>
+                <p className="mt-2 max-w-sm text-xs leading-5 text-muted">{isLiveActive ? t.qibla.alignLive : t.qibla.alignStatic}</p>
                 <a
                   href={`https://www.openstreetmap.org/directions?from=${result.lat},${result.lon}&to=${KAABA.latitude},${KAABA.longitude}`}
                   target="_blank"
@@ -413,20 +397,37 @@ export default function QiblaTry() {
                 >
                   {t.qibla.viewOnMap}
                 </a>
-                <p className="mt-2 text-[11px] leading-4 text-muted">{t.qibla.bestForLaptops}</p>
-              </Card>
-              <Card className="p-4">
-                <p className="eyebrow text-muted">{t.qibla.methodLabel}</p>
-                <p className="mt-1 font-mono-ui text-xs leading-5 break-all">{result.method}</p>
-                <p className="mt-2 text-[11px] leading-4 text-muted">{t.qibla.checkedNote}</p>
-              </Card>
+              </div>
+            </ToolHeroVisual>
+
+            <div className="space-y-3">
+              {!hasCompass && (
+                <div className="hidden gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-3 backdrop-blur-xl lg:flex" data-testid="banner-no-compass" role="alert">
+                  <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="text-xs font-bold text-amber-900">{t.qibla.laptopTitle}</p>
+                    <p className="mt-1 text-xs leading-4 text-amber-800">{t.qibla.laptopBody}</p>
+                  </div>
+                </div>
+              )}
+              <details className="group rounded-2xl border border-line/60 bg-surface/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold text-muted">
+                  <span>{t.qibla.detailsTitle}</span>
+                  <span className="ms-2 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div className="space-y-2 border-t border-line/60 px-4 py-3 text-xs text-muted">
+                  <p className="leading-5">{t.qibla.trueNorthNote}</p>
+                  <p className="font-mono-ui text-[11px] leading-5" dir="ltr">
+                    {t.qibla.kaabaLabel}: {KAABA.latitude}, {KAABA.longitude} ({KAABA.datum} v{KAABA.version})
+                  </p>
+                  <p className="font-mono-ui text-[11px] leading-5 break-all" dir="ltr">
+                    {result.lat.toFixed(4)}, {result.lon.toFixed(4)} • {result.method}
+                  </p>
+                  <p className="text-[11px] leading-4">{t.qibla.checkedNote}</p>
+                </div>
+              </details>
             </div>
           </ToolHeroBody>
-          <ToolHeroMeta>
-            <span dir="ltr">
-              {result.lat.toFixed(4)}, {result.lon.toFixed(4)} • {result.method}
-            </span>
-          </ToolHeroMeta>
           <ToolHeroActions>
             <Button variant="outline" onClick={copy} className="px-4! py-2! text-xs" data-testid="button-copy-qibla">
               {copied ? `✓ ${t.qibla.copied}` : t.qibla.copy}
