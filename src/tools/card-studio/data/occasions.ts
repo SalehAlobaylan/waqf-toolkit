@@ -117,14 +117,6 @@ export const OCCASIONS: Occasion[] = [
     hintAr: 'الحمد والشكر في بطاقة واحدة.',
     blocks: only([ayah(14, 7), dua('subhanallah-wa-bihamdihi')]),
   },
-  {
-    id: 'long-verse',
-    nameEn: 'Long verse',
-    nameAr: 'آية طويلة',
-    hintEn: 'The longest ayah — the typography stress test.',
-    hintAr: 'أطول آية — اختبار أصعب للإخراج.',
-    blocks: only([ayah(2, 282)]),
-  },
 ]
 
 export function getOccasion(id: string): Occasion | undefined {

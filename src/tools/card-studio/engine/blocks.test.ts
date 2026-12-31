@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addBlock, canAddBlock, canRedo, canUndo, historyFrom, manualQuoteBlock, moveBlock, reducer, removeBlock } from './blocks'
+import { addBlock, canAddBlock, canRedo, canUndo, customTextBlock, historyFrom, manualQuoteBlock, moveBlock, reducer, removeBlock } from './blocks'
 import {
   buildJsonExport,
   buildProjectFile,
@@ -58,6 +58,24 @@ describe('block editing', () => {
   it('builds a manual quote block with trimmed fields', () => {
     const block = manualQuoteBlock({ text: '  x ', author: ' a ', work: ' w ', locator: ' p ' }, 'id')
     expect(block).toMatchObject({ kind: 'quote', manual: { text: 'x', author: 'a', work: 'w', locator: 'p' } })
+  })
+
+  it('supports custom free-text blocks and inline updates with undo/redo', () => {
+    let state = historyFrom({ blocks: [], style: DEFAULT_STYLE })
+    const custom = customTextBlock('  اللهم بارك لنا  ', '', 'c1')
+    state = reducer(state, { type: 'add', block: custom })
+    expect(state.present.blocks).toHaveLength(1)
+    state = reducer(state, {
+      type: 'update',
+      block: { id: 'c1', kind: 'custom', text: 'جمعة مباركة', attribution: 'تذكير' },
+    })
+    expect(state.present.blocks[0]).toMatchObject({
+      kind: 'custom',
+      text: 'جمعة مباركة',
+      attribution: 'تذكير',
+    })
+    state = reducer(state, { type: 'undo' })
+    expect(state.present.blocks[0]).toMatchObject({ text: 'اللهم بارك لنا', attribution: '' })
   })
 })
 

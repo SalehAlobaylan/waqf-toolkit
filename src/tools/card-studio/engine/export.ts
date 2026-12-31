@@ -108,6 +108,13 @@ export function parseProjectFile(raw: unknown): { doc: CardDoc } | { error: 'sha
       }
     } else if (b.kind === 'dua' && typeof b.duaId === 'string') {
       clean.push({ id, kind: 'dua', duaId: b.duaId })
+    } else if (b.kind === 'custom' && typeof b.text === 'string' && b.text.trim() !== '') {
+      clean.push({
+        id,
+        kind: 'custom',
+        text: b.text,
+        attribution: typeof b.attribution === 'string' ? b.attribution : '',
+      })
     } else if (b.kind === 'quote') {
       if (typeof b.quoteId === 'string') clean.push({ id, kind: 'quote', quoteId: b.quoteId })
       else if (b.manual && typeof b.manual === 'object') {
@@ -174,9 +181,9 @@ export function buildJsonExport(opts: {
 export function buildTextExport(blocks: ResolvedBlock[], footer: string): string {
   const parts = blocks.map((block) => {
     const body = block.basmala ? `${block.basmala}\n${block.arabic}` : block.arabic
-    return `${body}\n— ${block.citation}`
+    return block.citation ? `${body}\n— ${block.citation}` : body
   })
-  return `${parts.join('\n\n')}\n\n${footer}\n`
+  return footer ? `${parts.join('\n\n')}\n\n${footer}\n` : `${parts.join('\n\n')}\n`
 }
 
 // ---------------------------------------------------------------------------
@@ -195,8 +202,8 @@ export type DeepLink = {
 function encodeBlock(block: CardBlock): string | null {
   if (block.kind === 'ayah') return `ayah:${block.surah}:${block.ayahStart}:${block.ayahEnd}`
   if (block.kind === 'dua') return `dua:${block.duaId}`
-  if ('quoteId' in block) return `quote:${block.quoteId}`
-  return null // manual quotes are local; they never travel in a link
+  if (block.kind === 'quote' && 'quoteId' in block) return `quote:${block.quoteId}`
+  return null // manual quotes and custom blocks are local; they never travel in a link
 }
 
 export function encodeDeepLink(doc: CardDoc): string {

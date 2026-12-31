@@ -117,6 +117,40 @@ function arches(ctx: Ctx, w: number, h: number, inset: number, palette: CardPale
   ctx.restore()
 }
 
+/** Soft diagonal/vertical atmospheric gradient. */
+function gradient(ctx: Ctx, w: number, h: number, palette: CardPalette) {
+  const grad = ctx.createLinearGradient(0, 0, w * 0.35, h)
+  grad.addColorStop(0, palette.bg)
+  grad.addColorStop(1, palette.bgEnd ?? palette.bg)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+  const bloom = ctx.createRadialGradient(w * 0.5, h * 0.16, 20, w * 0.5, h * 0.16, w * 0.85)
+  bloom.addColorStop(0, palette.glow)
+  bloom.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.save()
+  ctx.globalAlpha = 0.28
+  ctx.fillStyle = bloom
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+}
+
+/** Center luminous halo for modern night/editorial designs. */
+function halo(ctx: Ctx, w: number, h: number, palette: CardPalette) {
+  const grad = ctx.createLinearGradient(0, 0, 0, h)
+  grad.addColorStop(0, palette.bg)
+  grad.addColorStop(1, palette.bgEnd ?? palette.bg)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+  const ring = ctx.createRadialGradient(w / 2, h * 0.44, 30, w / 2, h * 0.44, Math.min(w, h) * 0.56)
+  ring.addColorStop(0, palette.glow)
+  ring.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.save()
+  ctx.globalAlpha = 0.35
+  ctx.fillStyle = ring
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+}
+
 export function drawBackground(
   ctx: Ctx,
   id: BackgroundId,
@@ -146,6 +180,12 @@ export function drawBackground(
       fill(ctx, w, h, palette.bg)
       glow(ctx, w, h, palette)
       arches(ctx, w, h, inset, palette)
+      break
+    case 'gradient':
+      gradient(ctx, w, h, palette)
+      break
+    case 'halo':
+      halo(ctx, w, h, palette)
       break
   }
 }

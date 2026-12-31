@@ -36,6 +36,29 @@ describe('style sanitization (untrusted localStorage)', () => {
     expect(sanitizeStyle({ layout: null }).layout).toBeNull()
     expect(sanitizeStyle({ layout: 'nonsense' }).layout).toBe('classic')
   })
+  it('preserves optional quick-customize style fields and drops invalid ones', () => {
+    const valid = sanitizeStyle({
+      fontScale: 'lg',
+      fontOverride: 'display',
+      showFooter: false,
+      signature: '@saleh',
+    })
+    expect(valid.fontScale).toBe('lg')
+    expect(valid.fontOverride).toBe('display')
+    expect(valid.showFooter).toBe(false)
+    expect(valid.signature).toBe('@saleh')
+
+    const bad = sanitizeStyle({
+      fontScale: 'huge',
+      fontOverride: 'comic-sans',
+      showFooter: 'yes',
+      signature: 'x'.repeat(200),
+    })
+    expect(bad.fontScale).toBeUndefined()
+    expect(bad.fontOverride).toBeUndefined()
+    expect(bad.showFooter).toBeUndefined()
+    expect(bad.signature).toBeUndefined()
+  })
 })
 
 describe('block sanitization (untrusted localStorage)', () => {
@@ -47,12 +70,16 @@ describe('block sanitization (untrusted localStorage)', () => {
     ])
     expect(blocks.map((block) => block.kind)).toEqual(['ayah', 'dua', 'quote'])
 
-    // A manual quote is the fourth kind of entry and must survive on its own.
+    // Manual quote and custom free-text blocks survive on their own.
     expect(
       sanitizeBlocks([
         { id: 'd', kind: 'quote', manual: { text: 't', author: 'a', work: 'w', locator: 'p' } },
+        { id: 'e', kind: 'custom', text: 'دعاء خاص', attribution: '' },
       ]),
-    ).toEqual([{ id: 'd', kind: 'quote', manual: { text: 't', author: 'a', work: 'w', locator: 'p' } }])
+    ).toEqual([
+      { id: 'd', kind: 'quote', manual: { text: 't', author: 'a', work: 'w', locator: 'p' } },
+      { id: 'e', kind: 'custom', text: 'دعاء خاص', attribution: '' },
+    ])
   })
 
   it('drops malformed entries instead of trusting them', () => {
